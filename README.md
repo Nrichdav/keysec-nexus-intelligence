@@ -66,8 +66,6 @@ venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
 venv/bin/pip install openai-whisper
 ```
 
-> `start.sh` expects the venv at `~/KEYSEC-NEXUS/venv`. If yours is elsewhere, edit the path in `start.sh`.
-
 CLI helpers (run from the project folder):
 
 ```bash
