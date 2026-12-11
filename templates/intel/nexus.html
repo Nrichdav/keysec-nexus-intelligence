@@ -192,8 +192,8 @@ function renderGraph(data) {
 }
 
 function updateStats(stats) {
-  document.getElementById('stat-nodes').textContent = stats.total_nodes ?? '—';
-  document.getElementById('stat-edges').textContent = stats.total_edges ?? '—';
+  document.getElementById('stat-nodes').textContent = (stats.total_nodes ?? stats.nodes) ?? '—';
+  document.getElementById('stat-edges').textContent = (stats.total_edges ?? stats.edges) ?? '—';
   document.getElementById('stat-density').textContent = stats.density ?? '—';
   document.getElementById('stat-clusters').textContent = stats.clusters ?? '—';
 }

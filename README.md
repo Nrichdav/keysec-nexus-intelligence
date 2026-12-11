@@ -33,7 +33,39 @@ An on-premises intelligence platform for corrections facilities. Analysts upload
 
 ## Screens
 
-`/dashboard/` overview, `/entities/`, `/comms/`, `/incidents/`, `/reports/` (narrative composer), `/intel/nexus` (graph), `/intel/slang` (dictionary), `/admin/`.
+> All screenshots use **entirely fictional demo data**. Names, doc numbers and communications are invented.
+
+**Dashboard**: open incidents, flagged communications, high-risk entities and a live audit feed.
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+**Nexus link analysis**: an interactive relationship graph with path finding, clustering and centrality.
+
+![Nexus graph](docs/screenshots/nexus-graph.png)
+
+**Communication review**: transcript, risk score, flags and reviewer workflow.
+
+![Communication detail](docs/screenshots/communication-detail.png)
+
+**Incident and narrative**: LLM-drafted narrative with the model, prompt hash and approval trail, exportable to PDF, DOCX and TXT.
+
+![Narrative](docs/screenshots/narrative.png)
+
+**Slang and coded-language dictionary**: categorised terms with risk levels and hit counts.
+
+![Slang dictionary](docs/screenshots/slang-dictionary.png)
+
+<details>
+<summary>More screens</summary>
+
+| | |
+|---|---|
+| ![Login](docs/screenshots/login.png) | ![Entities](docs/screenshots/entities.png) |
+| ![Entity detail](docs/screenshots/entity-detail.png) | ![Communications](docs/screenshots/communications.png) |
+| ![Incidents](docs/screenshots/incidents.png) | ![Incident detail](docs/screenshots/incident-detail.png) |
+| ![Narrative composer](docs/screenshots/narrative-composer.png) | ![Audit log](docs/screenshots/admin-audit-log.png) |
+
+</details>
 
 ## Quick start
 
