@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}400 — KEYSEC Nexus{% endblock %}
+{% block content %}
+<div class="flex flex-col items-center justify-center min-h-96 text-center fade-in">
+  <div class="text-8xl font-bold text-gray-800 mb-4">400</div>
+  {% if 400 == 403 %}
+    <div class="text-red-500 text-xl mb-2 tracking-widest">ACCESS DENIED</div>
+    <p class="text-gray-600 text-sm">You do not have permission to access this resource.</p>
+  {% elif 400 == 404 %}
+    <div class="text-red-500 text-xl mb-2 tracking-widest">NOT FOUND</div>
+    <p class="text-gray-600 text-sm">The page you requested does not exist.</p>
+  {% elif 400 == 500 %}
+    <div class="text-red-500 text-xl mb-2 tracking-widest">SERVER ERROR</div>
+    <p class="text-gray-600 text-sm">An internal error occurred. Check logs/app.log for details.</p>
+  {% else %}
+    <div class="text-red-500 text-xl mb-2 tracking-widest">BAD REQUEST</div>
+    <p class="text-gray-600 text-sm">The request could not be processed.</p>
+  {% endif %}
+  <a href="/" class="inline-block mt-8 px-4 py-2 text-xs border border-gray-700 text-gray-400 rounded hover:border-red-700 hover:text-red-400 transition-colors tracking-widest">
+    ← RETURN HOME
+  </a>
+</div>
+{% endblock %}

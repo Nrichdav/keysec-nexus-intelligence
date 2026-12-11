@@ -1,0 +1,56 @@
+# ============================================================
+# KEYSEC Nexus Intelligence — Python Dependencies
+# Version: 0.0.3
+# Environment: 100% on-premises / air-gapped
+# ============================================================
+
+# --- Web Framework ---
+Flask>=3.1.0
+Flask-SQLAlchemy>=3.1.0
+Flask-Migrate>=4.0.0
+Flask-Login>=0.6.3
+Flask-WTF>=1.2.0
+Flask-SocketIO>=5.4.0
+Werkzeug>=3.0.0
+
+# --- Database ---
+SQLAlchemy>=2.0.0
+
+# --- SocketIO Worker (required for Flask-SocketIO) ---
+eventlet>=0.36.0
+
+# --- AI / LLM (Local Ollama - no internet required) ---
+ollama>=0.3.2
+httpx>=0.27.0
+
+# --- Audio Processing ---
+pydub>=0.25.1
+SpeechRecognition>=3.10.0
+ffmpeg-python>=0.2.0
+
+# --- Data Processing & Analysis ---
+networkx>=3.3
+pandas>=2.2.0
+numpy>=1.26.0
+
+# --- Document Generation ---
+reportlab>=4.2.0
+python-docx>=1.1.0
+openpyxl>=3.1.0
+
+# --- Security & Compliance ---
+cryptography>=42.0.0
+python-dotenv>=1.0.0
+itsdangerous>=2.2.0
+
+# --- Utilities ---
+python-dateutil>=2.9.0
+Pillow>=10.4.0
+click>=8.1.0
+colorlog>=6.8.0
+waitress>=3.0.0
+setuptools>=75.0.0
+
+# --- Development & Testing (optional for production start) ---
+# pytest>=8.3.0
+# pytest-flask>=1.3.0

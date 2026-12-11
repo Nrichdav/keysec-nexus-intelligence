@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if user else 'New' }} User — KEYSEC Nexus{% endblock %}
+{% block breadcrumb %}Admin / Users / {{ 'Edit' if user else 'New' }}{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl">
+  <h1 class="text-white font-bold tracking-widest text-sm mb-6">
+    {{ 'EDIT USER: ' + user.username.upper() if user else 'CREATE NEW USER' }}
+  </h1>
+
+  <form method="POST" class="space-y-5">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+    <div class="grid grid-cols-2 gap-4">
+      <div>
+        <label class="block text-xs text-gray-500 tracking-widest mb-1">USERNAME *</label>
+        <input type="text" name="username" required
+               value="{{ user.username if user else '' }}"
+               {% if user %}readonly class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-gray-400 text-sm cursor-not-allowed"
+               {% else %}class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-gray-100 text-sm focus:outline-none focus:border-red-700"{% endif %} />
+      </div>
+      <div>
+        <label class="block text-xs text-gray-500 tracking-widest mb-1">ROLE *</label>
+        <select name="role" class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-gray-100 text-sm focus:outline-none focus:border-red-700">
+          {% for val, label in [('admin','Administrator'),('supervisor','Supervisor'),('analyst','Intelligence Analyst'),('read_only','Read Only')] %}
+          <option value="{{ val }}" {% if user and user.role == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-xs text-gray-500 tracking-widest mb-1">FULL NAME *</label>
+      <input type="text" name="full_name" required value="{{ user.full_name if user else '' }}"
+             class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-gray-100 text-sm focus:outline-none focus:border-red-700" />
+    </div>
+
+    <div>
+      <label class="block text-xs text-gray-500 tracking-widest mb-1">EMAIL *</label>
+      <input type="email" name="email" required value="{{ user.email if user else '' }}"
+             class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-gray-100 text-sm focus:outline-none focus:border-red-700" />
+    </div>
+
+    <div class="grid grid-cols-2 gap-4">
+      <div>
+        <label class="block text-xs text-gray-500 tracking-widest mb-1">BADGE NUMBER</label>
+        <input type="text" name="badge_number" value="{{ user.badge_number if user else '' }}"
+               class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-gray-100 text-sm focus:outline-none focus:border-red-700" />
+      </div>
+      <div>
+        <label class="block text-xs text-gray-500 tracking-widest mb-1">DEPARTMENT</label>
+        <input type="text" name="department" value="{{ user.department if user else '' }}"
+               class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-gray-100 text-sm focus:outline-none focus:border-red-700" />
+      </div>
+    </div>
+
+    <!-- Password section -->
+    <div class="border border-gray-800 rounded-lg p-4 space-y-4">
+      <div class="text-xs text-gray-500 tracking-widest">{{ 'RESET PASSWORD (leave blank to keep current)' if user else 'SET PASSWORD *' }}</div>
+      {% if user %}
+      <div>
+        <label class="block text-xs text-gray-600 mb-1">New Password (min 12 chars)</label>
+        <input type="password" name="new_password" minlength="12"
+               class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-gray-100 text-sm focus:outline-none focus:border-red-700" />
+      </div>
+      {% else %}
+      <div>
+        <label class="block text-xs text-gray-600 mb-1">Password (min 12 chars) *</label>
+        <input type="password" name="password" required minlength="12"
+               class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-gray-100 text-sm focus:outline-none focus:border-red-700" />
+      </div>
+      {% endif %}
+    </div>
+
+    {% if user %}
+    <!-- Account controls -->
+    <div class="border border-gray-800 rounded-lg p-4 space-y-3">
+      <div class="text-xs text-gray-500 tracking-widest">ACCOUNT CONTROLS</div>
+      <div class="flex items-center gap-6">
+        <label class="flex items-center gap-2 text-xs text-gray-400 cursor-pointer">
+          <input type="checkbox" name="is_active" value="1" {% if user.is_active %}checked{% endif %} class="accent-red-600" />
+          Account Active
+        </label>
+        {% if user.is_locked %}
+        <label class="flex items-center gap-2 text-xs text-amber-400 cursor-pointer">
+          <input type="checkbox" name="unlock" value="1" class="accent-amber-600" />
+          Unlock Account (currently locked)
+        </label>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="flex items-center gap-3 pt-2">
+      <button type="submit"
+              class="px-5 py-2 bg-red-900 border border-red-700 rounded text-white text-xs tracking-widest hover:bg-red-800 transition-colors">
+        {{ 'SAVE CHANGES' if user else 'CREATE USER' }}
+      </button>
+      <a href="{{ url_for('admin.users') }}" class="px-4 py-2 text-xs text-gray-500 hover:text-gray-300 transition-colors">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

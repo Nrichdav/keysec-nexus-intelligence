@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block title %}{{ entity.display_name }} — KEYSEC Nexus{% endblock %}
+{% block breadcrumb %}
+  <a href="{{ url_for('entities.index') }}" class="hover:text-gray-300">Entities</a>
+  <span class="mx-2 text-gray-700">/</span>
+  {{ entity.display_name }}
+{% endblock %}
+
+{% block content %}
+<!-- Header -->
+<div class="flex items-start justify-between mb-6">
+  <div>
+    <div class="flex items-center gap-3 mb-1">
+      <span class="badge-{{ entity.risk_level }} text-xs px-2 py-0.5 rounded font-mono">
+        {{ entity.risk_level | upper }} · {{ "%.1f"|format(entity.risk_score) }}
+      </span>
+      <span class="text-gray-600 text-xs">{{ entity.entity_type | upper }}</span>
+      <span class="{% if entity.status == 'active' %}text-green-500{% else %}text-gray-500{% endif %} text-xs">
+        {{ entity.status | upper }}
+      </span>
+    </div>
+    <h1 class="text-xl font-bold text-white tracking-wide">{{ entity.display_name }}</h1>
+    {% if entity.doc_number %}
+      <p class="text-gray-500 text-xs mt-1 font-mono">DOC# {{ entity.doc_number }}</p>
+    {% endif %}
+  </div>
+  <div class="flex gap-2">
+    <a href="{{ url_for('intel.nexus') }}?entity_id={{ entity.id }}"
+       class="px-3 py-2 border border-gray-700 text-xs text-gray-400 hover:text-white rounded transition-colors">
+      Nexus Map
+    </a>
+    {% if current_user.can_edit() %}
+      <a href="{{ url_for('entities.edit', entity_id=entity.id) }}"
+         class="px-3 py-2 bg-gray-800 border border-gray-700 text-xs text-gray-300 hover:text-white rounded transition-colors">
+        Edit Entity
+      </a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Grid -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+  <!-- Left: Core data -->
+  <div class="lg:col-span-2 space-y-5">
+
+    <!-- Identity card -->
+    <div class="bg-gray-900 border border-gray-800 rounded-lg p-5">
+      <h3 class="text-xs font-bold text-gray-500 tracking-widest mb-4">IDENTITY</h3>
+      <div class="grid grid-cols-2 gap-x-8 gap-y-3 text-xs">
+        {% set fields = [
+          ('Full Name',       entity.full_name),
+          ('DOC Number',      entity.doc_number or '—'),
+          ('Booking Number',  entity.booking_number or '—'),
+          ('Date of Birth',   entity.date_of_birth.strftime('%m/%d/%Y') if entity.date_of_birth else '—'),
+          ('Gender',          entity.gender or '—'),
+          ('Classification',  entity.classification or '—'),
+          ('Housing Unit',    entity.housing_unit or '—'),
+          ('Facility',        entity.facility_id or '—'),
+          ('Gang Affiliation', entity.gang_affiliation or '—'),
+          ('JMS Source',      entity.jms_source or '—'),
+        ] %}
+        {% for label, value in fields %}
+          <div>
+            <div class="text-gray-600 mb-0.5">{{ label }}</div>
+            <div class="text-gray-200">{{ value }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Notes -->
+    {% if entity.notes %}
+      <div class="bg-gray-900 border border-gray-800 rounded-lg p-5">
+        <h3 class="text-xs font-bold text-gray-500 tracking-widest mb-3">INTELLIGENCE NOTES</h3>
+        <p class="text-gray-300 text-xs leading-relaxed whitespace-pre-wrap">{{ entity.notes }}</p>
+      </div>
+    {% endif %}
+
+    <!-- AI Summary -->
+    {% if entity.ai_summary %}
+      <div class="bg-gray-900 border border-amber-900 rounded-lg p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-xs font-bold text-amber-600 tracking-widest">AI INTELLIGENCE SUMMARY</h3>
+          <span class="text-xs text-gray-600">{{ entity.ai_summary_at.strftime('%m/%d/%Y') if entity.ai_summary_at else '' }}</span>
+        </div>
+        <p class="text-gray-300 text-xs leading-relaxed">{{ entity.ai_summary }}</p>
+      </div>
+    {% endif %}
+
+    <!-- Recent Communications -->
+    <div class="bg-gray-900 border border-gray-800 rounded-lg">
+      <div class="flex items-center justify-between px-5 py-3 border-b border-gray-800">
+        <h3 class="text-xs font-bold text-gray-500 tracking-widest">RECENT COMMUNICATIONS</h3>
+        <a href="{{ url_for('comms.index') }}?entity={{ entity.id }}"
+           class="text-xs text-gray-600 hover:text-red-400">All →</a>
+      </div>
+      <div class="divide-y divide-gray-800">
+        {% for comm in recent_comms %}
+          <a href="{{ url_for('comms.detail', comm_id=comm.id) }}"
+             class="flex items-center justify-between px-5 py-2.5 hover:bg-gray-800 transition-colors block">
+            <div>
+              <div class="text-gray-300 text-xs">{{ comm.comm_type | upper }} · {{ comm.direction }}</div>
+              <div class="text-gray-600 text-xs">{{ comm.occurred_at.strftime('%m/%d/%Y %H:%M') if comm.occurred_at else '—' }}</div>
+            </div>
+            <div class="flex items-center gap-3">
+              {% if comm.is_flagged %}
+                <span class="text-xs text-red-400 font-bold">FLAGGED</span>
+              {% endif %}
+              <span class="badge-{{ comm.risk_level }} text-xs px-2 py-0.5 rounded">{{ comm.risk_level | upper }}</span>
+            </div>
+          </a>
+        {% else %}
+          <div class="px-5 py-6 text-center text-gray-600 text-xs">No communications logged.</div>
+        {% endfor %}
+      </div>
+    </div>
+
+  </div><!-- /left col -->
+
+  <!-- Right: Sidebar info -->
+  <div class="space-y-5">
+
+    <!-- Risk Score -->
+    <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+      <h3 class="text-xs font-bold text-gray-500 tracking-widest mb-4">RISK ASSESSMENT</h3>
+      <div class="text-4xl font-bold mb-1
+                  {% if entity.risk_level == 'critical' %}text-red-400
+                  {% elif entity.risk_level == 'high' %}text-orange-400
+                  {% elif entity.risk_level == 'medium' %}text-amber-400
+                  {% else %}text-green-400{% endif %}">
+        {{ "%.1f"|format(entity.risk_score) }}
+      </div>
+      <div class="text-xs text-gray-500">out of 10.0</div>
+      <!-- Score bar -->
+      <div class="mt-3 bg-gray-800 rounded-full h-1.5">
+        <div class="h-1.5 rounded-full
+                    {% if entity.risk_level == 'critical' %}bg-red-600
+                    {% elif entity.risk_level == 'high' %}bg-orange-600
+                    {% elif entity.risk_level == 'medium' %}bg-amber-500
+                    {% else %}bg-green-600{% endif %}"
+             style="width: {{ (entity.risk_score / 10 * 100)|int }}%"></div>
+      </div>
+    </div>
+
+    <!-- Aliases -->
+    {% if aliases %}
+      <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+        <h3 class="text-xs font-bold text-gray-500 tracking-widest mb-3">ALIASES / AKA</h3>
+        <div class="space-y-1.5">
+          {% for alias in aliases %}
+            <div class="flex items-center justify-between">
+              <span class="text-gray-200 text-xs">"{{ alias.alias }}"</span>
+              <span class="text-gray-600 text-xs">{{ alias.alias_type }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+
+    <!-- Tags -->
+    {% if tags %}
+      <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+        <h3 class="text-xs font-bold text-gray-500 tracking-widest mb-3">TAGS</h3>
+        <div class="flex flex-wrap gap-2">
+          {% for tag in tags %}
+            <span class="text-xs px-2 py-1 rounded border border-gray-700 text-gray-300">
+              {{ tag.tag }}
+            </span>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+
+    <!-- Links summary -->
+    <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+      <h3 class="text-xs font-bold text-gray-500 tracking-widest mb-3">NETWORK LINKS</h3>
+      <div class="text-xs space-y-2">
+        <div class="flex justify-between text-gray-400">
+          <span>Outgoing links</span>
+          <span class="text-white">{{ links_from | length }}</span>
+        </div>
+        <div class="flex justify-between text-gray-400">
+          <span>Incoming links</span>
+          <span class="text-white">{{ links_to | length }}</span>
+        </div>
+      </div>
+      <div class="mt-3 space-y-1">
+        {% for link in (links_from[:5]) %}
+          <div class="text-xs text-gray-500">
+            → <a href="{{ url_for('entities.detail', entity_id=link.target_entity_id) }}"
+                 class="text-gray-400 hover:text-red-400">
+                {{ link.target_entity.display_name if link.target_entity else link.target_entity_id }}
+              </a>
+            <span class="text-gray-700 ml-1">[{{ link.link_type }}]</span>
+          </div>
+        {% endfor %}
+      </div>
+      <a href="{{ url_for('intel.nexus') }}?entity_id={{ entity.id }}"
+         class="mt-3 block text-center text-xs text-red-500 hover:text-red-400 py-2 border border-gray-800 rounded transition-colors">
+        View in Nexus Map →
+      </a>
+    </div>
+
+  </div><!-- /right col -->
+</div>
+
+{% endblock %}

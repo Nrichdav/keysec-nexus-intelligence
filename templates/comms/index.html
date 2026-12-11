@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block title %}Communications — {{ app_name }}{% endblock %}
+{% block breadcrumb %}Communications / All{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+
+  <!-- ── Header ─────────────────────────────────────── -->
+  <div class="flex items-center justify-between">
+    <div>
+      <h1 class="text-lg font-bold text-white tracking-wide">Communications Intelligence</h1>
+      <p class="text-xs text-gray-500 mt-0.5">Phone calls, written comms, mail, and intercepts</p>
+    </div>
+    <a href="{{ url_for('comms.create') }}"
+       class="px-4 py-2 bg-red-700 hover:bg-red-600 text-white text-xs rounded tracking-wide transition-colors">
+      + Log Communication
+    </a>
+  </div>
+
+  <!-- ── Filters ────────────────────────────────────── -->
+  <form method="GET" class="flex flex-wrap gap-3">
+    <input name="q" value="{{ search }}" placeholder="Search entity, phone, content…"
+           class="flex-1 min-w-48 bg-gray-800 border border-gray-700 text-gray-200 text-xs rounded px-3 py-2 focus:outline-none focus:border-red-600" />
+
+    <select name="type" class="bg-gray-800 border border-gray-700 text-gray-300 text-xs rounded px-3 py-2">
+      <option value="">All Types</option>
+      {% for t in ['phone','written','mail','visit','electronic','intercept'] %}
+        <option value="{{ t }}" {% if comm_type == t %}selected{% endif %}>{{ t|title }}</option>
+      {% endfor %}
+    </select>
+
+    <select name="risk" class="bg-gray-800 border border-gray-700 text-gray-300 text-xs rounded px-3 py-2">
+      <option value="">All Risk</option>
+      <option value="critical" {% if risk == 'critical' %}selected{% endif %}>Critical</option>
+      <option value="high"     {% if risk == 'high'     %}selected{% endif %}>High</option>
+      <option value="medium"   {% if risk == 'medium'   %}selected{% endif %}>Medium</option>
+      <option value="low"      {% if risk == 'low'      %}selected{% endif %}>Low</option>
+    </select>
+
+    <select name="flagged" class="bg-gray-800 border border-gray-700 text-gray-300 text-xs rounded px-3 py-2">
+      <option value="">All Status</option>
+      <option value="1" {% if flagged == '1' %}selected{% endif %}>Flagged Only</option>
+      <option value="0" {% if flagged == '0' %}selected{% endif %}>Unflagged</option>
+    </select>
+
+    <button type="submit"
+            class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-gray-200 text-xs rounded transition-colors">
+      Filter
+    </button>
+    <a href="{{ url_for('comms.index') }}"
+       class="px-4 py-2 border border-gray-700 text-gray-500 hover:text-gray-300 text-xs rounded transition-colors">
+      Reset
+    </a>
+  </form>
+
+  <!-- ── Stats Row ───────────────────────────────────── -->
+  <div class="grid grid-cols-4 gap-3">
+    {% set stat_cards = [
+      ('Total', comms.total, 'text-white'),
+      ('Flagged', flagged_count, 'text-red-400'),
+      ('Unreviewed', unreviewed_count, 'text-amber-400'),
+      ('High Risk', high_risk_count, 'text-orange-400'),
+    ] %}
+    {% for label, val, color in stat_cards %}
+    <div class="bg-gray-900 border border-gray-800 rounded p-3">
+      <div class="text-xs text-gray-500">{{ label }}</div>
+      <div class="text-2xl font-bold {{ color }} mt-1">{{ val }}</div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- ── Table ──────────────────────────────────────── -->
+  <div class="bg-gray-900 border border-gray-800 rounded overflow-hidden">
+    <table class="w-full text-xs">
+      <thead>
+        <tr class="border-b border-gray-800 text-gray-500 uppercase tracking-wider">
+          <th class="px-4 py-3 text-left">Date/Time</th>
+          <th class="px-4 py-3 text-left">Type</th>
+          <th class="px-4 py-3 text-left">Entity</th>
+          <th class="px-4 py-3 text-left">Counterparty</th>
+          <th class="px-4 py-3 text-left">Risk</th>
+          <th class="px-4 py-3 text-left">Status</th>
+          <th class="px-4 py-3 text-left">Slang</th>
+          <th class="px-4 py-3 text-left"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for comm in comms.items %}
+        <tr class="table-row border-b border-gray-800/50 cursor-pointer"
+            onclick="location.href='{{ url_for('comms.detail', comm_id=comm.id) }}'">
+
+          <td class="px-4 py-3 text-gray-400 whitespace-nowrap">
+            {{ comm.occurred_at.strftime('%m/%d/%y %H:%M') if comm.occurred_at else '—' }}
+          </td>
+
+          <td class="px-4 py-3">
+            <span class="px-2 py-0.5 rounded text-xs bg-gray-800 text-gray-300 uppercase tracking-wide">
+              {{ comm.comm_type }}
+            </span>
+          </td>
+
+          <td class="px-4 py-3 text-gray-200">
+            {{ comm.entity_name or '—' }}
+            {% if comm.entity and comm.entity.doc_number %}
+              <span class="text-gray-600">#{{ comm.entity.doc_number }}</span>
+            {% endif %}
+          </td>
+
+          <td class="px-4 py-3 text-gray-400">
+            {{ (comm.counterparty or '—') | truncate(30) }}
+          </td>
+
+          <td class="px-4 py-3">
+            <span class="badge-{{ comm.risk_level }} px-2 py-0.5 rounded text-xs font-mono uppercase">
+              {{ comm.risk_level }}
+            </span>
+          </td>
+
+          <td class="px-4 py-3">
+            {% if comm.is_flagged %}
+              <span class="text-red-400 font-bold">● FLAGGED</span>
+            {% elif comm.reviewed %}
+              <span class="text-green-600">✓ Reviewed</span>
+            {% else %}
+              <span class="text-gray-600">Pending</span>
+            {% endif %}
+          </td>
+
+          <td class="px-4 py-3">
+            {% if comm.slang_detected %}
+              <span class="text-amber-500">⚑ Detected</span>
+            {% else %}
+              <span class="text-gray-700">—</span>
+            {% endif %}
+          </td>
+
+          <td class="px-4 py-3 text-right">
+            <a href="{{ url_for('comms.detail', comm_id=comm.id) }}"
+               class="text-gray-600 hover:text-red-400 transition-colors" onclick="event.stopPropagation()">
+              View →
+            </a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="8" class="px-4 py-10 text-center text-gray-600">
+            No communications found.
+            <a href="{{ url_for('comms.create') }}" class="text-red-600 hover:text-red-400 ml-2">Log one →</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ── Pagination ─────────────────────────────────── -->
+  {% if comms.pages > 1 %}
+  <div class="flex items-center justify-between">
+    <span class="text-xs text-gray-600">
+      Showing {{ comms.first }} – {{ comms.last }} of {{ comms.total }}
+    </span>
+    <div class="flex gap-2">
+      {% if comms.has_prev %}
+        <a href="{{ url_for('comms.index', page=comms.prev_num, q=search, type=comm_type, risk=risk) }}"
+           class="px-3 py-1.5 bg-gray-800 text-gray-400 text-xs rounded hover:bg-gray-700 transition-colors">← Prev</a>
+      {% endif %}
+      {% if comms.has_next %}
+        <a href="{{ url_for('comms.index', page=comms.next_num, q=search, type=comm_type, risk=risk) }}"
+           class="px-3 py-1.5 bg-gray-800 text-gray-400 text-xs rounded hover:bg-gray-700 transition-colors">Next →</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

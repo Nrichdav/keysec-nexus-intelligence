@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Narrative — {{ incident.incident_number }}{% endblock %}
+{% block breadcrumb %}
+  <a href="{{ url_for('incidents.index') }}" class="hover:text-gray-300">Incidents</a>
+  <span class="mx-2 text-gray-700">/</span>
+  <a href="{{ url_for('incidents.detail', incident_id=incident.id) }}" class="hover:text-gray-300">{{ incident.incident_number }}</a>
+  <span class="mx-2 text-gray-700">/</span> Narrative
+{% endblock %}
+
+{% block content %}
+<div class="flex items-start justify-between mb-5">
+  <div>
+    <div class="text-gray-500 text-xs mb-1">{{ narrative.narrative_type | replace('_',' ') | upper }} · {{ narrative.ai_model_used }}</div>
+    <h1 class="text-lg font-bold text-white">{{ narrative.title or 'Narrative' }}</h1>
+    <div class="text-gray-600 text-xs mt-1">
+      Generated {{ narrative.created_at.strftime('%m/%d/%Y %H:%M') }} ·
+      {{ narrative.generation_time }}s generation time
+    </div>
+  </div>
+  <span class="text-xs px-3 py-1.5 rounded border
+               {% if narrative.status == 'approved' %}border-green-800 text-green-400
+               {% elif narrative.status == 'draft' %}border-gray-700 text-gray-500
+               {% else %}border-amber-800 text-amber-400{% endif %}">
+    {{ narrative.status | upper }}
+  </span>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+  <!-- Narrative content -->
+  <div class="lg:col-span-2 space-y-5">
+
+    {% if narrative.status == 'draft' and current_user.can_approve() %}
+      <!-- Editable approval form -->
+      <div class="bg-gray-900 border border-gray-800 rounded-lg">
+        <div class="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+          <h3 class="text-xs font-bold text-gray-500 tracking-widest">REVIEW & APPROVE</h3>
+          <div class="text-xs text-amber-500">⚠ Review before approving</div>
+        </div>
+        <form method="POST" action="{{ url_for('incidents.approve_narrative', narrative_id=narrative.id) }}"
+              class="p-5">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <label class="block text-xs text-gray-500 tracking-widest mb-2">NARRATIVE CONTENT (edit if needed)</label>
+          <textarea name="edited_content" rows="20"
+                    class="w-full bg-gray-800 border border-gray-700 rounded px-4 py-3 text-xs text-gray-200
+                           focus:outline-none focus:border-red-700 resize-y font-mono leading-relaxed"
+                    >{{ narrative.final_content }}</textarea>
+          <div class="flex gap-3 mt-4">
+            <button type="submit"
+                    class="px-5 py-2 bg-green-800 hover:bg-green-700 text-white text-xs font-bold rounded tracking-widest transition-colors">
+              ✓ APPROVE NARRATIVE
+            </button>
+            <a href="{{ url_for('incidents.detail', incident_id=incident.id) }}"
+               class="px-5 py-2 border border-gray-700 text-gray-400 hover:text-white text-xs rounded transition-colors">
+              Back
+            </a>
+          </div>
+        </form>
+      </div>
+
+    {% else %}
+      <!-- Read-only view -->
+      <div class="bg-gray-900 border border-gray-800 rounded-lg p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-xs font-bold text-gray-500 tracking-widest">NARRATIVE CONTENT</h3>
+          {% if narrative.content_edited %}
+            <span class="text-xs text-amber-500">Analyst-edited version</span>
+          {% endif %}
+        </div>
+        <div class="text-gray-300 text-xs leading-relaxed whitespace-pre-wrap font-mono bg-gray-950 rounded p-4 border border-gray-800">{{ narrative.final_content }}</div>
+      </div>
+    {% endif %}
+
+  </div><!-- /left -->
+
+  <!-- Metadata sidebar -->
+  <div class="space-y-5">
+    <div class="bg-gray-900 border border-gray-800 rounded-lg p-4 text-xs space-y-3">
+      <h3 class="font-bold text-gray-500 tracking-widest">METADATA</h3>
+      <div class="space-y-2 text-gray-400">
+        <div class="flex justify-between"><span>Incident</span>
+          <a href="{{ url_for('incidents.detail', incident_id=incident.id) }}" class="text-red-400 hover:text-red-300 font-mono">{{ incident.incident_number }}</a>
+        </div>
+        <div class="flex justify-between"><span>Template</span><span class="text-gray-200">{{ narrative.narrative_type | replace('_',' ') | title }}</span></div>
+        <div class="flex justify-between"><span>AI Model</span><span class="text-gray-200 font-mono">{{ narrative.ai_model_used or '—' }}</span></div>
+        <div class="flex justify-between"><span>Gen. Time</span><span class="text-gray-200">{{ narrative.generation_time }}s</span></div>
+        <div class="flex justify-between"><span>Prompt Hash</span><span class="text-gray-600 font-mono text-xs">{{ narrative.ai_prompt_hash or '—' }}</span></div>
+        <div class="flex justify-between"><span>Status</span>
+          <span class="{% if narrative.status == 'approved' %}text-green-400{% elif narrative.status == 'draft' %}text-gray-400{% else %}text-amber-400{% endif %}">
+            {{ narrative.status | upper }}
+          </span>
+        </div>
+        {% if narrative.approved_at %}
+          <div class="flex justify-between"><span>Approved</span><span class="text-gray-200">{{ narrative.approved_at.strftime('%m/%d/%Y') }}</span></div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if narrative.status == 'approved' %}
+      <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+        <h3 class="text-xs font-bold text-gray-500 tracking-widest mb-3">EXPORT</h3>
+        <div class="space-y-2">
+          <button class="w-full py-2 border border-gray-700 text-gray-400 hover:text-white text-xs rounded transition-colors">
+            Export as PDF
+          </button>
+          <button class="w-full py-2 border border-gray-700 text-gray-400 hover:text-white text-xs rounded transition-colors">
+            Export as DOCX
+          </button>
+          <button class="w-full py-2 border border-gray-700 text-gray-400 hover:text-white text-xs rounded transition-colors">
+            Export as TXT
+          </button>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}

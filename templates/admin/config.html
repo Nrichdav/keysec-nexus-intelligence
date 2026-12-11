@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}System Config — KEYSEC Nexus{% endblock %}
+{% block breadcrumb %}Admin / System Configuration{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-white font-bold tracking-widest text-sm">SYSTEM CONFIGURATION</h1>
+  <p class="text-gray-600 text-xs mt-1">LLM provider, model selection, and system health status.</p>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+  <!-- AI / LLM Status -->
+  <div class="bg-gray-900 border border-gray-800 rounded-lg">
+    <div class="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+      <h2 class="text-xs font-bold text-gray-300 tracking-widest">LLM ENGINE</h2>
+      <span class="w-2 h-2 rounded-full inline-block {{ 'bg-green-500' if ai_health.ok else 'bg-red-500' }}"></span>
+    </div>
+    <div class="px-5 py-4 space-y-3 text-xs">
+      <div class="flex justify-between"><span class="text-gray-500">Provider</span><span class="text-gray-200">{{ active_provider | upper }}</span></div>
+      <div class="flex justify-between"><span class="text-gray-500">Active Model</span><span class="text-amber-400 font-mono">{{ active_profile.get('model','—') }}</span></div>
+      <div class="flex justify-between"><span class="text-gray-500">Endpoint</span><span class="text-gray-400 font-mono">{{ llm_providers.get(active_provider,{}).get('base_url','—') }}</span></div>
+      <div class="flex justify-between"><span class="text-gray-500">JSON Mode</span><span class="{{ 'text-green-400' if active_profile.get('supports_json_mode') else 'text-gray-600' }}">{{ 'Supported' if active_profile.get('supports_json_mode') else 'Not supported' }}</span></div>
+      <div class="flex justify-between"><span class="text-gray-500">Context Window</span><span class="text-gray-300">{{ "{:,}".format(active_profile.get('context_window', 0)) }} tokens</span></div>
+      <div class="pt-2 border-t border-gray-800">
+        <span class="{{ 'text-green-400' if ai_health.ok else 'text-red-400' }}">{{ '● ONLINE' if ai_health.ok else '● OFFLINE' }}</span>
+        <span class="text-gray-600 ml-2">{{ ai_health.get('message','') }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Whisper STT Status -->
+  <div class="bg-gray-900 border border-gray-800 rounded-lg">
+    <div class="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+      <h2 class="text-xs font-bold text-gray-300 tracking-widest">WHISPER STT</h2>
+      <span class="w-2 h-2 rounded-full inline-block {{ 'bg-green-500' if whisper_health.ok else 'bg-amber-500' }}"></span>
+    </div>
+    <div class="px-5 py-4 space-y-3 text-xs">
+      <div class="flex justify-between"><span class="text-gray-500">Model Size</span><span class="text-gray-200">{{ whisper_health.get('model','—') }}</span></div>
+      <div class="flex justify-between"><span class="text-gray-500">Device</span><span class="text-gray-300">{{ whisper_health.get('device','—') | upper }}</span></div>
+      <div class="flex justify-between"><span class="text-gray-500">Model Loaded</span><span class="{{ 'text-green-400' if whisper_health.get('model_loaded') else 'text-gray-600' }}">{{ 'Yes' if whisper_health.get('model_loaded') else 'No (lazy load)' }}</span></div>
+      <div class="pt-2 border-t border-gray-800">
+        <span class="{{ 'text-green-400' if whisper_health.ok else 'text-amber-400' }}">{{ '● READY' if whisper_health.ok else '● UNAVAILABLE' }}</span>
+        <span class="text-gray-600 ml-2">{{ whisper_health.get('message','') }}</span>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Model Profiles -->
+<div class="mt-6 bg-gray-900 border border-gray-800 rounded-lg">
+  <div class="px-5 py-3 border-b border-gray-800">
+    <h2 class="text-xs font-bold text-gray-300 tracking-widest">AVAILABLE MODEL PROFILES</h2>
+    <p class="text-gray-600 text-xs mt-1">To switch models, set <span class="font-mono text-amber-600">ACTIVE_MODEL_PROFILE=&lt;key&gt;</span> in your <span class="font-mono text-amber-600">.env</span> file and restart.</p>
+  </div>
+  <div class="divide-y divide-gray-800">
+    {% for key, profile in model_profiles.items() %}
+    <div class="flex items-start gap-4 px-5 py-3 {% if profile == active_profile %}bg-gray-800{% endif %}">
+      <div class="flex-1">
+        <div class="flex items-center gap-3">
+          <span class="font-mono text-xs {% if profile == active_profile %}text-amber-400{% else %}text-gray-300{% endif %}">{{ key }}</span>
+          {% if profile == active_profile %}
+          <span class="text-xs px-2 py-0.5 rounded border border-amber-800 text-amber-500">ACTIVE</span>
+          {% endif %}
+          <span class="text-xs text-gray-600 border border-gray-800 px-2 py-0.5 rounded">{{ profile.provider | upper }}</span>
+        </div>
+        <div class="text-gray-500 text-xs mt-1">{{ profile.description }}</div>
+        <div class="text-gray-700 text-xs mt-1">
+          Context: {{ "{:,}".format(profile.context_window) }} tokens ·
+          JSON mode: {{ 'Yes' if profile.supports_json_mode else 'No' }} ·
+          Best for: {{ profile.recommended_for | join(', ') }}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- How to switch model -->
+<div class="mt-6 bg-gray-950 border border-gray-800 rounded-lg px-5 py-4">
+  <div class="text-xs font-bold text-gray-400 tracking-widest mb-3">HOW TO SWITCH MODELS</div>
+  <div class="space-y-2 text-xs text-gray-500 font-mono">
+    <div>1. Create or edit <span class="text-amber-600">.env</span> in the project root</div>
+    <div>2. Add: <span class="text-green-400">ACTIVE_MODEL_PROFILE=qwen2.5-14b</span></div>
+    <div>3. Restart KEYSEC Nexus</div>
+    <div class="pt-2 text-gray-700">Available profiles: {{ model_profiles.keys() | list | join(', ') }}</div>
+  </div>
+</div>
+{% endblock %}

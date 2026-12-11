@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Incidents — KEYSEC Nexus{% endblock %}
+{% block breadcrumb %}Incidents{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-5">
+  <h1 class="text-sm font-bold text-white tracking-widest">INCIDENT REPORTS</h1>
+  {% if current_user.can_edit() %}
+    <a href="{{ url_for('incidents.create') }}"
+       class="px-4 py-2 bg-red-800 hover:bg-red-700 text-white text-xs font-bold rounded tracking-widest transition-colors">
+      + NEW INCIDENT
+    </a>
+  {% endif %}
+</div>
+
+<!-- Filters -->
+<form method="GET" class="flex flex-wrap gap-3 mb-5">
+  <input type="text" name="q" value="{{ search }}" placeholder="Search number, title..."
+         class="bg-gray-900 border border-gray-700 rounded px-3 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-red-700 w-56" />
+  <select name="severity"
+          class="bg-gray-900 border border-gray-700 rounded px-3 py-1.5 text-xs text-gray-200 focus:outline-none">
+    <option value="">All Severities</option>
+    {% for s in ['critical','high','medium','low'] %}
+      <option value="{{ s }}" {% if severity == s %}selected{% endif %}>{{ s | title }}</option>
+    {% endfor %}
+  </select>
+  <select name="status"
+          class="bg-gray-900 border border-gray-700 rounded px-3 py-1.5 text-xs text-gray-200 focus:outline-none">
+    <option value="">All Statuses</option>
+    {% for s in ['open','under_review','pending_approval','closed','referred'] %}
+      <option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ s | replace('_',' ') | title }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit"
+          class="px-4 py-1.5 bg-gray-800 border border-gray-700 hover:border-gray-500 text-gray-300 text-xs rounded transition-colors">
+    Filter
+  </button>
+</form>
+
+<div class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+  <table class="w-full text-xs">
+    <thead>
+      <tr class="border-b border-gray-800 text-gray-500 tracking-widest text-left">
+        <th class="px-4 py-3">SEVERITY</th>
+        <th class="px-4 py-3">INCIDENT #</th>
+        <th class="px-4 py-3">TITLE</th>
+        <th class="px-4 py-3">TYPE</th>
+        <th class="px-4 py-3">DATE/TIME</th>
+        <th class="px-4 py-3">UNIT</th>
+        <th class="px-4 py-3">STATUS</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-800">
+      {% for incident in incidents.items %}
+        <tr class="table-row transition-colors">
+          <td class="px-4 py-3">
+            <span class="badge-{{ incident.severity }} text-xs px-2 py-0.5 rounded">{{ incident.severity | upper }}</span>
+          </td>
+          <td class="px-4 py-3">
+            <a href="{{ url_for('incidents.detail', incident_id=incident.id) }}"
+               class="text-red-400 hover:text-red-300 font-mono">{{ incident.incident_number }}</a>
+          </td>
+          <td class="px-4 py-3 text-gray-200 max-w-xs truncate">{{ incident.title }}</td>
+          <td class="px-4 py-3 text-gray-500">{{ incident.incident_type | replace('_',' ') | title }}</td>
+          <td class="px-4 py-3 text-gray-500 font-mono">
+            {{ incident.occurred_at.strftime('%m/%d/%Y %H:%M') if incident.occurred_at else '—' }}
+          </td>
+          <td class="px-4 py-3 text-gray-500">{{ incident.housing_unit or '—' }}</td>
+          <td class="px-4 py-3">
+            <span class="{% if incident.status == 'open' %}text-red-400
+                         {% elif incident.status == 'closed' %}text-green-500
+                         {% else %}text-amber-400{% endif %}">
+              {{ incident.status | replace('_',' ') | upper }}
+            </span>
+          </td>
+        </tr>
+      {% else %}
+        <tr>
+          <td colspan="7" class="px-4 py-10 text-center text-gray-600">No incidents found.</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if incidents.pages > 1 %}
+    <div class="flex items-center justify-between px-4 py-3 border-t border-gray-800">
+      <span class="text-xs text-gray-600">{{ incidents.total }} incidents</span>
+      <div class="flex gap-2">
+        {% if incidents.has_prev %}
+          <a href="{{ url_for('incidents.index', page=incidents.prev_num, q=search, severity=severity, status=status) }}"
+             class="px-3 py-1 bg-gray-800 border border-gray-700 rounded text-xs text-gray-300 hover:text-white">← Prev</a>
+        {% endif %}
+        {% if incidents.has_next %}
+          <a href="{{ url_for('incidents.index', page=incidents.next_num, q=search, severity=severity, status=status) }}"
+             class="px-3 py-1 bg-gray-800 border border-gray-700 rounded text-xs text-gray-300 hover:text-white">Next →</a>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

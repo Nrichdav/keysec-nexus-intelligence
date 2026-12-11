@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}{% if action == 'edit' %}Edit{% else %}New{% endif %} Entity — KEYSEC Nexus{% endblock %}
+{% block breadcrumb %}
+  <a href="{{ url_for('entities.index') }}" class="hover:text-gray-300">Entities</a>
+  <span class="mx-2 text-gray-700">/</span>
+  {% if action == 'edit' %}Edit: {{ entity.display_name }}{% else %}New Entity{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl">
+  <h1 class="text-sm font-bold text-white tracking-widest mb-6">
+    {% if action == 'edit' %}EDIT ENTITY — {{ entity.display_name }}{% else %}NEW ENTITY{% endif %}
+  </h1>
+
+  <form method="POST" class="space-y-6">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+    <div class="bg-gray-900 border border-gray-800 rounded-lg p-6 space-y-4">
+      <h3 class="text-xs font-bold text-gray-500 tracking-widest">IDENTITY</h3>
+
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs text-gray-500 mb-1">ENTITY TYPE *</label>
+          <select name="entity_type" required
+                  class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-red-700">
+            {% for t in ['inmate','staff','visitor','associate','gang','location','unknown'] %}
+              <option value="{{ t }}" {% if entity and entity.entity_type == t %}selected{% endif %}>{{ t | title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs text-gray-500 mb-1">DOC NUMBER</label>
+          <input type="text" name="doc_number" value="{{ entity.doc_number or '' if entity else '' }}"
+                 class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-red-700 font-mono" />
+        </div>
+
+        <div>
+          <label class="block text-xs text-gray-500 mb-1">FIRST NAME</label>
+          <input type="text" name="first_name" value="{{ entity.first_name or '' if entity else '' }}"
+                 class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-red-700" />
+        </div>
+
+        <div>
+          <label class="block text-xs text-gray-500 mb-1">LAST NAME</label>
+          <input type="text" name="last_name" value="{{ entity.last_name or '' if entity else '' }}"
+                 class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-red-700" />
+        </div>
+
+        <div class="col-span-2">
+          <label class="block text-xs text-gray-500 mb-1">DISPLAY NAME * (auto-fill or override)</label>
+          <input type="text" name="display_name" required
+                 value="{{ entity.display_name if entity else '' }}"
+                 class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-red-700" />
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-gray-900 border border-gray-800 rounded-lg p-6 space-y-4">
+      <h3 class="text-xs font-bold text-gray-500 tracking-widest">CORRECTIONS DATA</h3>
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs text-gray-500 mb-1">HOUSING UNIT</label>
+          <input type="text" name="housing_unit" value="{{ entity.housing_unit or '' if entity else '' }}"
+                 class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-red-700" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-500 mb-1">CLASSIFICATION</label>
+          <input type="text" name="classification" value="{{ entity.classification or '' if entity else '' }}"
+                 class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-red-700" />
+        </div>
+        <div class="col-span-2">
+          <label class="block text-xs text-gray-500 mb-1">GANG / STG AFFILIATION</label>
+          <input type="text" name="gang_affiliation" value="{{ entity.gang_affiliation or '' if entity else '' }}"
+                 class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-red-700" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-500 mb-1">RISK SCORE (0.0 – 10.0)</label>
+          <input type="number" name="risk_score" step="0.1" min="0" max="10"
+                 value="{{ entity.risk_score if entity else 0.0 }}"
+                 class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-red-700" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-500 mb-1">PHONE NUMBERS (comma separated)</label>
+          <input type="text" name="phone_numbers" placeholder="555-1234, 555-5678"
+                 class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-red-700" />
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-gray-900 border border-gray-800 rounded-lg p-6 space-y-4">
+      <h3 class="text-xs font-bold text-gray-500 tracking-widest">INTELLIGENCE</h3>
+      <div>
+        <label class="block text-xs text-gray-500 mb-1">ALIASES / AKA (comma separated nicknames)</label>
+        <input type="text" name="aliases" placeholder="Lil Mike, Ghost, Big Red"
+               class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-red-700" />
+      </div>
+      <div>
+        <label class="block text-xs text-gray-500 mb-1">INTELLIGENCE NOTES</label>
+        <textarea name="notes" rows="4" placeholder="Known associates, behavioral notes, intelligence observations..."
+                  class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-red-700 resize-none"
+                  >{{ entity.notes or '' if entity else '' }}</textarea>
+      </div>
+    </div>
+
+    <div class="flex gap-3">
+      <button type="submit"
+              class="px-6 py-2 bg-red-800 hover:bg-red-700 text-white text-xs font-bold rounded tracking-widest transition-colors">
+        {% if action == 'edit' %}UPDATE ENTITY{% else %}CREATE ENTITY{% endif %}
+      </button>
+      <a href="{{ url_for('entities.index') }}"
+         class="px-6 py-2 border border-gray-700 text-gray-400 hover:text-white text-xs rounded transition-colors">
+        Cancel
+      </a>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Auto-populate display name from first + last name
+  const first = document.querySelector('[name=first_name]');
+  const last  = document.querySelector('[name=last_name]');
+  const display = document.querySelector('[name=display_name]');
+
+  function updateDisplay() {
+    if (!display.value || display.dataset.auto !== 'false') {
+      const l = last.value.trim();
+      const f = first.value.trim();
+      if (l || f) {
+        display.value = l && f ? `${l}, ${f}` : l || f;
+        display.dataset.auto = 'true';
+      }
+    }
+  }
+
+  display.addEventListener('input', () => { display.dataset.auto = 'false'; });
+  first.addEventListener('input', updateDisplay);
+  last.addEventListener('input', updateDisplay);
+</script>
+{% endblock %}

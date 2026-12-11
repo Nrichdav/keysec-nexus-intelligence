@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+{% block title %}Slang Dictionary — KEYSEC Nexus{% endblock %}
+{% block breadcrumb %}Intelligence / Slang Dictionary{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-5">
+  <h1 class="text-sm font-bold text-white tracking-widest">SLANG / CODED LANGUAGE DICTIONARY</h1>
+  {% if current_user.can_edit() %}
+    <button onclick="document.getElementById('add-modal').classList.remove('hidden')"
+            class="px-4 py-2 bg-red-800 hover:bg-red-700 text-white text-xs font-bold rounded tracking-widest transition-colors">
+      + ADD TERM
+    </button>
+  {% endif %}
+</div>
+
+<!-- Filters -->
+<form method="GET" class="flex flex-wrap gap-3 mb-5">
+  <input type="text" name="q" value="{{ search }}" placeholder="Search term or meaning..."
+         class="bg-gray-900 border border-gray-700 rounded px-3 py-1.5 text-xs text-gray-200
+                focus:outline-none focus:border-red-700 w-56" />
+  <select name="category"
+          class="bg-gray-900 border border-gray-700 rounded px-3 py-1.5 text-xs text-gray-200 focus:outline-none">
+    <option value="">All Categories</option>
+    {% for c in ['drug','weapon','contraband','gang','communication','evasion','violence','financial','other'] %}
+      <option value="{{ c }}" {% if category == c %}selected{% endif %}>{{ c | title }}</option>
+    {% endfor %}
+  </select>
+  <select name="risk"
+          class="bg-gray-900 border border-gray-700 rounded px-3 py-1.5 text-xs text-gray-200 focus:outline-none">
+    <option value="">All Risk Levels</option>
+    {% for r in ['critical','high','medium','low'] %}
+      <option value="{{ r }}" {% if risk == r %}selected{% endif %}>{{ r | title }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit"
+          class="px-4 py-1.5 bg-gray-800 border border-gray-700 hover:border-gray-500 text-gray-300 text-xs rounded transition-colors">
+    Filter
+  </button>
+</form>
+
+<!-- Table -->
+<div class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+  <table class="w-full text-xs">
+    <thead>
+      <tr class="border-b border-gray-800 text-gray-500 tracking-widest text-left">
+        <th class="px-4 py-3">RISK</th>
+        <th class="px-4 py-3">TERM</th>
+        <th class="px-4 py-3">MEANING</th>
+        <th class="px-4 py-3">CATEGORY</th>
+        <th class="px-4 py-3">HITS</th>
+        <th class="px-4 py-3">SOURCE</th>
+        <th class="px-4 py-3">STATUS</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-800">
+      {% for term in terms.items %}
+        <tr class="table-row transition-colors">
+          <td class="px-4 py-3">
+            <span class="badge-{{ term.risk_level }} text-xs px-2 py-0.5 rounded">
+              {{ term.risk_level | upper }}
+            </span>
+          </td>
+          <td class="px-4 py-3 text-gray-200 font-mono font-bold">"{{ term.term }}"</td>
+          <td class="px-4 py-3 text-gray-400">{{ term.meaning }}</td>
+          <td class="px-4 py-3 text-gray-500">{{ term.category | title }}</td>
+          <td class="px-4 py-3 text-gray-500">{{ term.hit_count }}</td>
+          <td class="px-4 py-3 text-gray-600">{{ term.source or '—' }}</td>
+          <td class="px-4 py-3">
+            {% if term.confirmed %}
+              <span class="text-green-500">Confirmed</span>
+            {% elif not term.active %}
+              <span class="text-amber-500">Pending Review</span>
+            {% else %}
+              <span class="text-gray-500">Unconfirmed</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr>
+          <td colspan="7" class="px-4 py-10 text-center text-gray-600">
+            No slang terms found.
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if terms.pages > 1 %}
+    <div class="flex items-center justify-between px-4 py-3 border-t border-gray-800">
+      <span class="text-xs text-gray-600">{{ terms.total }} terms</span>
+      <div class="flex gap-2">
+        {% if terms.has_prev %}
+          <a href="{{ url_for('intel.slang_index', page=terms.prev_num, q=search, category=category, risk=risk) }}"
+             class="px-3 py-1 bg-gray-800 border border-gray-700 rounded text-xs text-gray-300 hover:text-white">← Prev</a>
+        {% endif %}
+        {% if terms.has_next %}
+          <a href="{{ url_for('intel.slang_index', page=terms.next_num, q=search, category=category, risk=risk) }}"
+             class="px-3 py-1 bg-gray-800 border border-gray-700 rounded text-xs text-gray-300 hover:text-white">Next →</a>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+</div>
+
+<!-- Quick test panel -->
+<div class="mt-6 bg-gray-900 border border-gray-800 rounded-lg p-5">
+  <h3 class="text-xs font-bold text-gray-500 tracking-widest mb-3">QUICK SLANG TEST</h3>
+  <div class="flex gap-3">
+    <textarea id="test-text" rows="2" placeholder="Paste a text snippet to test slang detection..."
+              class="flex-1 bg-gray-800 border border-gray-700 rounded px-3 py-2 text-xs text-gray-200
+                     focus:outline-none focus:border-red-700 resize-none"></textarea>
+    <button id="test-btn"
+            class="px-4 py-2 bg-gray-800 border border-gray-700 hover:border-red-700 text-xs text-gray-300 hover:text-white rounded transition-colors self-start">
+      Analyze
+    </button>
+  </div>
+  <div id="test-results" class="mt-3 text-xs space-y-2"></div>
+</div>
+
+<!-- Add Term Modal -->
+{% if current_user.can_edit() %}
+<div id="add-modal" class="hidden fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50">
+  <div class="bg-gray-900 border border-gray-700 rounded-lg p-6 w-full max-w-md mx-4">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-xs font-bold text-white tracking-widest">ADD SLANG TERM</h3>
+      <button onclick="document.getElementById('add-modal').classList.add('hidden')"
+              class="text-gray-600 hover:text-white text-lg">×</button>
+    </div>
+    <form method="POST" action="{{ url_for('intel.slang_add') }}" class="space-y-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div>
+        <label class="block text-xs text-gray-500 mb-1">TERM *</label>
+        <input type="text" name="term" required
+               class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-red-700" />
+      </div>
+      <div>
+        <label class="block text-xs text-gray-500 mb-1">MEANING *</label>
+        <input type="text" name="meaning" required
+               class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-red-700" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs text-gray-500 mb-1">CATEGORY</label>
+          <select name="category"
+                  class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-xs text-gray-200 focus:outline-none">
+            {% for c in ['drug','weapon','contraband','gang','communication','evasion','violence','financial','other'] %}
+              <option value="{{ c }}">{{ c | title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-gray-500 mb-1">RISK LEVEL</label>
+          <select name="risk_level"
+                  class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-xs text-gray-200 focus:outline-none">
+            {% for r in ['critical','high','medium','low'] %}
+              <option value="{{ r }}" {% if r == 'medium' %}selected{% endif %}>{{ r | title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs text-gray-500 mb-1">CONTEXT / NOTES</label>
+        <input type="text" name="context" placeholder="Usage context or example sentence..."
+               class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-red-700" />
+      </div>
+      <div class="flex gap-3 pt-2">
+        <button type="submit"
+                class="px-5 py-2 bg-red-800 hover:bg-red-700 text-white text-xs font-bold rounded tracking-widest transition-colors">
+          ADD TERM
+        </button>
+        <button type="button" onclick="document.getElementById('add-modal').classList.add('hidden')"
+                class="px-5 py-2 border border-gray-700 text-gray-400 hover:text-white text-xs rounded transition-colors">
+          Cancel
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('test-btn').addEventListener('click', async () => {
+  const text = document.getElementById('test-text').value.trim();
+  const results = document.getElementById('test-results');
+  if (!text) return;
+
+  results.innerHTML = '<div class="text-gray-500 animate-pulse">Analyzing...</div>';
+
+  try {
+    const r = await fetch('/api/v1/slang/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token() }}' },
+      body: JSON.stringify({ text }),
+    });
+    const d = await r.json();
+
+    if (d.detection_count === 0) {
+      results.innerHTML = '<div class="text-gray-500">No slang detected in this text.</div>';
+    } else {
+      results.innerHTML = `
+        <div class="flex items-center gap-3 mb-2">
+          <span class="badge-${d.risk_level} text-xs px-2 py-0.5 rounded">${d.risk_level.toUpperCase()}</span>
+          <span class="text-gray-400">${d.detection_count} detection(s) · risk score: ${d.risk_score}</span>
+        </div>
+        <div class="text-gray-300">${d.summary}</div>
+        <div class="mt-2 space-y-1">
+          ${d.detections.map(det => `
+            <div class="border border-gray-800 rounded px-3 py-2">
+              <span class="text-white font-mono">"${det.matched_text}"</span>
+              <span class="text-gray-500 ml-2">→ ${det.meaning}</span>
+              <span class="badge-${det.risk_level} text-xs px-1.5 py-0.5 rounded ml-2">${det.risk_level}</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+  } catch(e) {
+    results.innerHTML = '<div class="text-red-400">Analysis failed. Check console.</div>';
+    console.error(e);
+  }
+});
+</script>
+{% endblock %}

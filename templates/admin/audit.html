@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Audit Log — KEYSEC Nexus{% endblock %}
+{% block breadcrumb %}Admin / Audit Log{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+  <h1 class="text-white font-bold tracking-widest text-sm">CJIS AUDIT LOG</h1>
+  <span class="text-xs text-gray-600">{{ logs.total }} total events</span>
+</div>
+
+<!-- Filters -->
+<form method="GET" class="flex gap-3 mb-5">
+  <input type="text" name="username" value="{{ username }}" placeholder="Filter by username..."
+         class="bg-gray-900 border border-gray-700 rounded px-3 py-1.5 text-gray-100 text-xs focus:outline-none focus:border-red-700 w-48" />
+  <input type="text" name="action" value="{{ action }}" placeholder="Filter by action..."
+         class="bg-gray-900 border border-gray-700 rounded px-3 py-1.5 text-gray-100 text-xs focus:outline-none focus:border-red-700 w-48" />
+  <button type="submit" class="px-3 py-1.5 bg-gray-800 border border-gray-700 rounded text-xs text-gray-300 hover:border-red-700 transition-colors">Filter</button>
+  <a href="{{ url_for('admin.audit_log') }}" class="px-3 py-1.5 text-xs text-gray-600 hover:text-gray-300">Clear</a>
+</form>
+
+<div class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+  <table class="w-full text-xs">
+    <thead>
+      <tr class="border-b border-gray-800 text-gray-500 tracking-widest">
+        <th class="text-left px-5 py-3 w-36">TIMESTAMP</th>
+        <th class="text-left px-4 py-3 w-28">USER</th>
+        <th class="text-left px-4 py-3 w-36">ACTION</th>
+        <th class="text-left px-4 py-3 w-20">STATUS</th>
+        <th class="text-left px-4 py-3 w-24">IP</th>
+        <th class="text-left px-4 py-3">DESCRIPTION</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-800 font-mono">
+      {% for entry in logs.items %}
+      <tr class="table-row">
+        <td class="px-5 py-2 text-gray-600">{{ entry.created_at.strftime('%m/%d/%y %H:%M:%S') }}</td>
+        <td class="px-4 py-2 text-red-400">{{ entry.username or '—' }}</td>
+        <td class="px-4 py-2 text-amber-500">{{ entry.action }}</td>
+        <td class="px-4 py-2">
+          <span class="{% if entry.status == 'failure' %}text-red-400{% elif entry.status == 'warning' %}text-amber-400{% else %}text-green-500{% endif %}">
+            {{ entry.status | upper }}
+          </span>
+        </td>
+        <td class="px-4 py-2 text-gray-600">{{ entry.ip_address or '—' }}</td>
+        <td class="px-4 py-2 text-gray-400 truncate max-w-xs">{{ entry.description or '—' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="px-5 py-8 text-center text-gray-600">No audit events found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Pagination -->
+{% if logs.pages > 1 %}
+<div class="flex items-center justify-between mt-4 text-xs text-gray-600">
+  <span>Page {{ logs.page }} of {{ logs.pages }}</span>
+  <div class="flex gap-2">
+    {% if logs.has_prev %}
+    <a href="{{ url_for('admin.audit_log', page=logs.prev_num, action=action, username=username) }}"
+       class="px-3 py-1.5 border border-gray-700 rounded hover:border-red-700 hover:text-gray-300 transition-colors">← Prev</a>
+    {% endif %}
+    {% if logs.has_next %}
+    <a href="{{ url_for('admin.audit_log', page=logs.next_num, action=action, username=username) }}"
+       class="px-3 py-1.5 border border-gray-700 rounded hover:border-red-700 hover:text-gray-300 transition-colors">Next →</a>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

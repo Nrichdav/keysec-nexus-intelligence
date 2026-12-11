@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}New Incident — {{ app_name }}{% endblock %}
+{% block breadcrumb %}
+  <a href="{{ url_for('incidents.index') }}" class="hover:text-white">Incidents</a>
+  <span class="mx-2">›</span> New
+{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl space-y-5">
+
+  <div>
+    <h1 class="text-lg font-bold text-white tracking-wide">New Incident Report</h1>
+    <p class="text-xs text-gray-500 mt-0.5">An incident number will be generated automatically</p>
+  </div>
+
+  <form method="POST" class="space-y-5">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <!-- Classification -->
+    <div class="bg-gray-900 border border-gray-800 rounded p-5 space-y-4">
+      <h2 class="text-xs text-gray-500 uppercase tracking-wider">Classification</h2>
+      <div class="grid grid-cols-3 gap-4">
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Incident Type *</label>
+          <select name="incident_type" required
+                  class="w-full bg-gray-800 border border-gray-700 text-gray-200 text-xs rounded px-3 py-2 focus:outline-none focus:border-red-600">
+            <option value="">Select type…</option>
+            {% for t in [
+              ('assault','Assault'),
+              ('contraband','Contraband'),
+              ('escape_attempt','Escape Attempt'),
+              ('gang_activity','Gang Activity'),
+              ('PREA','PREA'),
+              ('self_harm','Self Harm'),
+              ('threat','Threat'),
+              ('disturbance','Disturbance'),
+              ('use_of_force','Use of Force'),
+              ('death','Death in Custody'),
+              ('other','Other'),
+            ] %}
+              <option value="{{ t[0] }}">{{ t[1] }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Severity *</label>
+          <select name="severity" required
+                  class="w-full bg-gray-800 border border-gray-700 text-gray-200 text-xs rounded px-3 py-2 focus:outline-none focus:border-red-600">
+            <option value="critical">Critical</option>
+            <option value="high">High</option>
+            <option value="medium" selected>Medium</option>
+            <option value="low">Low</option>
+          </select>
+        </div>
+        <div class="flex flex-col justify-end">
+          <div class="space-y-1.5">
+            <label class="flex items-center gap-2">
+              <input type="checkbox" name="is_prea" class="w-3 h-3 accent-red-600" />
+              <span class="text-xs text-gray-300">PREA Incident</span>
+            </label>
+            <label class="flex items-center gap-2">
+              <input type="checkbox" name="is_use_of_force" class="w-3 h-3 accent-red-600" />
+              <span class="text-xs text-gray-300">Use of Force</span>
+            </label>
+            <label class="flex items-center gap-2">
+              <input type="checkbox" name="is_gang_related" class="w-3 h-3 accent-red-600" />
+              <span class="text-xs text-gray-300">Gang Related</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Title & Timing -->
+    <div class="bg-gray-900 border border-gray-800 rounded p-5 space-y-4">
+      <h2 class="text-xs text-gray-500 uppercase tracking-wider">Incident Details</h2>
+      <div>
+        <label class="block text-xs text-gray-400 mb-1">Title / Brief Description *</label>
+        <input type="text" name="title" required maxlength="256"
+               placeholder="e.g. Assault in B-Block between two inmates"
+               class="w-full bg-gray-800 border border-gray-700 text-gray-200 text-xs rounded px-3 py-2 focus:outline-none focus:border-red-600" />
+      </div>
+      <div class="grid grid-cols-3 gap-4">
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Date/Time Occurred *</label>
+          <input type="datetime-local" name="occurred_at" required
+                 class="w-full bg-gray-800 border border-gray-700 text-gray-200 text-xs rounded px-3 py-2 focus:outline-none focus:border-red-600" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Housing Unit</label>
+          <input type="text" name="housing_unit" placeholder="e.g. B-Block"
+                 class="w-full bg-gray-800 border border-gray-700 text-gray-200 text-xs rounded px-3 py-2 focus:outline-none focus:border-red-600" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Specific Location</label>
+          <input type="text" name="location_detail" placeholder="e.g. Dayroom, Cell 12"
+                 class="w-full bg-gray-800 border border-gray-700 text-gray-200 text-xs rounded px-3 py-2 focus:outline-none focus:border-red-600" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs text-gray-400 mb-1">Full Description / Initial Notes</label>
+        <textarea name="description" rows="8"
+                  placeholder="Provide a detailed description of what occurred. Include relevant facts, sequence of events, persons involved, and any evidence. This will be used to generate the official narrative."
+                  class="w-full bg-gray-800 border border-gray-700 text-gray-200 text-xs rounded px-3 py-2 focus:outline-none focus:border-red-600 resize-y font-mono"></textarea>
+      </div>
+    </div>
+
+    <!-- Involved Entities -->
+    <div class="bg-gray-900 border border-gray-800 rounded p-5 space-y-3">
+      <h2 class="text-xs text-gray-500 uppercase tracking-wider">Subjects Involved</h2>
+      <p class="text-xs text-gray-600">Select all entities involved as subjects. Hold Ctrl/Cmd to select multiple.</p>
+      <select name="subject_entity_ids" multiple size="8"
+              class="w-full bg-gray-800 border border-gray-700 text-gray-200 text-xs rounded px-3 py-2 focus:outline-none focus:border-red-600">
+        {% for e in entities %}
+          <option value="{{ e.id }}">
+            [{{ e.entity_type | upper }}] {{ e.display_name }}
+            {% if e.doc_number %}#{{ e.doc_number }}{% endif %}
+            {% if e.housing_unit %} · {{ e.housing_unit }}{% endif %}
+            (Risk: {{ e.risk_level }})
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <!-- Actions -->
+    <div class="flex gap-3">
+      <button type="submit"
+              class="px-6 py-2 bg-red-700 hover:bg-red-600 text-white text-xs rounded tracking-wide transition-colors">
+        Create Incident
+      </button>
+      <a href="{{ url_for('incidents.index') }}"
+         class="px-6 py-2 border border-gray-700 text-gray-400 hover:text-gray-200 text-xs rounded transition-colors">
+        Cancel
+      </a>
+    </div>
+  </form>
+</div>
+{% endblock %}

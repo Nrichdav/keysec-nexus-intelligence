@@ -1,0 +1,288 @@
+{% extends "base.html" %}
+{% block title %}Compose Report — KEYSEC Nexus{% endblock %}
+{% block breadcrumb %}Reports / Compose{% endblock %}
+
+{% block content %}
+<div class="mb-4 flex items-center justify-between">
+  <h1 class="text-white font-bold tracking-widest text-sm">AI REPORT COMPOSER</h1>
+  <a href="{{ url_for('reports.index') }}" class="text-xs text-gray-600 hover:text-gray-300">← Back to Reports</a>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-5 gap-6 h-full">
+
+  <!-- Left panel: controls -->
+  <div class="lg:col-span-2 space-y-4">
+
+    <!-- Report type -->
+    <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+      <label class="block text-xs text-gray-500 tracking-widest mb-2">REPORT TYPE</label>
+      <select id="template-select"
+              class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-gray-100 text-sm focus:outline-none focus:border-red-700">
+        {% for t in templates %}
+        <option value="{{ t.key }}" {% if t.key == selected_template %}selected{% endif %}>
+          {{ t.display_name }}
+        </option>
+        {% endfor %}
+      </select>
+      <div id="template-desc" class="text-gray-600 text-xs mt-2"></div>
+    </div>
+
+    <!-- Incident selector -->
+    <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+      <label class="block text-xs text-gray-500 tracking-widest mb-2">LINK TO INCIDENT (optional)</label>
+      <select id="incident-select"
+              class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-gray-100 text-sm focus:outline-none focus:border-red-700">
+        <option value="">— No incident (free-write mode) —</option>
+        {% for inc in incidents %}
+        <option value="{{ inc.id }}" {% if incident and incident.id == inc.id %}selected{% endif %}>
+          {{ inc.incident_number }} — {{ inc.title[:50] }}
+        </option>
+        {% endfor %}
+      </select>
+      <div id="incident-detail" class="mt-2 text-xs text-gray-600 hidden">
+        <div id="inc-type"></div>
+        <div id="inc-date"></div>
+      </div>
+    </div>
+
+    <!-- Analyst notes -->
+    <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+      <label class="block text-xs text-gray-500 tracking-widest mb-2">ANALYST NOTES / ADDITIONAL CONTEXT</label>
+      <textarea id="free-write" rows="8" placeholder="Enter facts, observations, or notes to include in the narrative. The AI will incorporate these details..."
+                class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-gray-100 text-sm focus:outline-none focus:border-red-700 resize-none leading-relaxed"></textarea>
+    </div>
+
+    <!-- Generate button -->
+    <button id="generate-btn" onclick="generateReport()"
+            class="w-full py-3 bg-red-900 border border-red-700 rounded text-white text-xs tracking-widest hover:bg-red-800 transition-colors font-bold flex items-center justify-center gap-2">
+      <span id="gen-icon">⬡</span>
+      <span id="gen-label">GENERATE REPORT</span>
+    </button>
+
+    <!-- Feedback / improve -->
+    <div id="improve-panel" class="hidden bg-gray-900 border border-gray-800 rounded-lg p-4 space-y-3">
+      <label class="block text-xs text-gray-500 tracking-widest">IMPROVE NARRATIVE</label>
+      <textarea id="feedback-text" rows="3" placeholder="Tell the AI what to change: 'Add more detail about the weapon', 'Rewrite in first person', 'Include the medical response'..."
+                class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-gray-100 text-xs focus:outline-none focus:border-red-700 resize-none"></textarea>
+      <button onclick="improveReport()"
+              class="w-full py-2 bg-gray-800 border border-amber-800 rounded text-amber-300 text-xs tracking-widest hover:bg-gray-700 transition-colors">
+        ↻ IMPROVE WITH FEEDBACK
+      </button>
+    </div>
+
+    <!-- Meta info -->
+    <div id="meta-panel" class="hidden bg-gray-950 border border-gray-800 rounded-lg p-3 text-xs text-gray-600 space-y-1">
+      <div>Model: <span id="meta-model" class="text-amber-600">—</span></div>
+      <div>Generated in: <span id="meta-time" class="text-gray-400">—</span></div>
+      <div>Word count: <span id="meta-words" class="text-gray-400">—</span></div>
+    </div>
+  </div>
+
+  <!-- Right panel: editor -->
+  <div class="lg:col-span-3 flex flex-col">
+    <div class="bg-gray-900 border border-gray-800 rounded-lg flex flex-col flex-1" style="min-height: 600px;">
+
+      <!-- Editor toolbar -->
+      <div class="flex items-center justify-between px-4 py-2 border-b border-gray-800">
+        <div class="flex items-center gap-3">
+          <span class="text-xs text-gray-500 tracking-widest">NARRATIVE EDITOR</span>
+          <span id="status-badge" class="text-xs px-2 py-0.5 rounded border border-gray-700 text-gray-600">DRAFT</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="copyToClipboard()" title="Copy"
+                  class="px-3 py-1 text-xs border border-gray-700 rounded text-gray-500 hover:border-gray-500 hover:text-gray-300 transition-colors">
+            Copy
+          </button>
+          <button onclick="saveNarrative()" id="save-btn"
+                  class="hidden px-3 py-1 text-xs border border-green-900 rounded text-green-400 hover:border-green-700 transition-colors">
+            Save
+          </button>
+          <button onclick="printNarrative()"
+                  class="px-3 py-1 text-xs border border-gray-700 rounded text-gray-500 hover:border-gray-500 hover:text-gray-300 transition-colors">
+            Print
+          </button>
+        </div>
+      </div>
+
+      <!-- Placeholder -->
+      <div id="editor-placeholder" class="flex-1 flex flex-col items-center justify-center text-center p-8">
+        <div class="text-gray-800 text-5xl mb-4">◈</div>
+        <div class="text-gray-600 text-sm">Select a report type and click Generate Report</div>
+        <div class="text-gray-700 text-xs mt-2">The AI will create a professional DOC narrative<br>which you can review and edit before saving.</div>
+      </div>
+
+      <!-- Loading state -->
+      <div id="editor-loading" class="hidden flex-1 flex flex-col items-center justify-center text-center p-8">
+        <div class="text-red-600 text-3xl mb-4 animate-pulse">⬡</div>
+        <div class="text-gray-400 text-sm">Generating narrative...</div>
+        <div class="text-gray-600 text-xs mt-2">This may take 15–60 seconds depending on your model.</div>
+      </div>
+
+      <!-- Editor area -->
+      <textarea id="narrative-editor"
+                class="hidden flex-1 bg-transparent text-gray-200 text-sm leading-relaxed p-5 resize-none focus:outline-none font-mono"
+                style="min-height: 540px;"
+                placeholder="Generated narrative will appear here. You can edit directly before saving."
+                oninput="onEditorChange()"></textarea>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const templateDescs = {
+  {% for t in templates %}
+  "{{ t.key }}": "{{ t.description }}",
+  {% endfor %}
+};
+
+let currentNarrativeId = null;
+
+// Update template description
+document.getElementById('template-select').addEventListener('change', function() {
+  document.getElementById('template-desc').textContent = templateDescs[this.value] || '';
+});
+// Trigger on load
+document.getElementById('template-desc').textContent = templateDescs[document.getElementById('template-select').value] || '';
+
+async function generateReport() {
+  const template   = document.getElementById('template-select').value;
+  const incidentId = document.getElementById('incident-select').value;
+  const freeWrite  = document.getElementById('free-write').value.trim();
+
+  if (!incidentId && !freeWrite) {
+    alert('Please select an incident or enter analyst notes before generating.');
+    return;
+  }
+
+  setLoading(true);
+
+  try {
+    const resp = await fetch('/reports/generate', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrf()},
+      body: JSON.stringify({
+        template: template,
+        incident_id: incidentId ? parseInt(incidentId) : null,
+        free_write: freeWrite,
+      })
+    });
+
+    const data = await resp.json();
+
+    if (!resp.ok || data.error) {
+      alert('Generation failed: ' + (data.error || 'Unknown error'));
+      setLoading(false);
+      return;
+    }
+
+    showNarrative(data.content);
+    currentNarrativeId = data.narrative_id;
+
+    // Meta
+    document.getElementById('meta-model').textContent  = data.model_used;
+    document.getElementById('meta-time').textContent   = data.generation_time + 's';
+    document.getElementById('meta-words').textContent  = data.word_count + ' words';
+    document.getElementById('meta-panel').classList.remove('hidden');
+    document.getElementById('improve-panel').classList.remove('hidden');
+    if (currentNarrativeId) document.getElementById('save-btn').classList.remove('hidden');
+
+  } catch(e) {
+    alert('Error: ' + e.message);
+  }
+
+  setLoading(false);
+}
+
+async function improveReport() {
+  const content  = document.getElementById('narrative-editor').value;
+  const feedback = document.getElementById('feedback-text').value.trim();
+  const template = document.getElementById('template-select').value;
+
+  if (!feedback) { alert('Enter feedback to guide the improvement.'); return; }
+  if (!content)  { alert('Generate a report first.'); return; }
+
+  setLoading(true);
+
+  try {
+    const resp = await fetch('/reports/improve', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrf()},
+      body: JSON.stringify({ content, feedback, template })
+    });
+    const data = await resp.json();
+    if (data.success) {
+      showNarrative(data.content);
+      document.getElementById('feedback-text').value = '';
+    } else {
+      alert('Improvement failed: ' + data.error);
+    }
+  } catch(e) {
+    alert('Error: ' + e.message);
+  }
+
+  setLoading(false);
+}
+
+async function saveNarrative() {
+  if (!currentNarrativeId) return;
+  const content = document.getElementById('narrative-editor').value;
+
+  const resp = await fetch('/reports/save', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrf()},
+    body: JSON.stringify({ narrative_id: currentNarrativeId, content })
+  });
+  const data = await resp.json();
+  if (data.success) {
+    document.getElementById('status-badge').textContent = 'SAVED — PENDING REVIEW';
+    document.getElementById('status-badge').className = 'text-xs px-2 py-0.5 rounded border border-amber-800 text-amber-500';
+  }
+}
+
+function showNarrative(content) {
+  document.getElementById('editor-placeholder').classList.add('hidden');
+  document.getElementById('editor-loading').classList.add('hidden');
+  const editor = document.getElementById('narrative-editor');
+  editor.classList.remove('hidden');
+  editor.classList.add('flex-1');
+  editor.value = content;
+}
+
+function setLoading(on) {
+  const btn = document.getElementById('generate-btn');
+  document.getElementById('gen-label').textContent = on ? 'GENERATING...' : 'GENERATE REPORT';
+  document.getElementById('gen-icon').textContent  = on ? '◌' : '⬡';
+  btn.disabled = on;
+  if (on) {
+    document.getElementById('editor-placeholder').classList.add('hidden');
+    document.getElementById('editor-loading').classList.remove('hidden');
+    document.getElementById('narrative-editor').classList.add('hidden');
+  }
+}
+
+function onEditorChange() {
+  document.getElementById('status-badge').textContent = 'EDITED';
+  document.getElementById('status-badge').className = 'text-xs px-2 py-0.5 rounded border border-blue-900 text-blue-400';
+}
+
+function copyToClipboard() {
+  const txt = document.getElementById('narrative-editor').value;
+  if (!txt) return;
+  navigator.clipboard.writeText(txt).then(() => alert('Copied to clipboard.'));
+}
+
+function printNarrative() {
+  const txt = document.getElementById('narrative-editor').value;
+  if (!txt) return;
+  const win = window.open('', '_blank');
+  win.document.write(`<pre style="font-family:monospace;white-space:pre-wrap;padding:2cm;">${txt}</pre>`);
+  win.print();
+}
+
+function getCsrf() {
+  return document.querySelector('meta[name="csrf-token"]')?.content
+      || document.querySelector('input[name="csrf_token"]')?.value || '';
+}
+</script>
+{% endblock %}

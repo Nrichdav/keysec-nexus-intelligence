@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Narrative #{{ narrative.id }} — KEYSEC Nexus{% endblock %}
+{% block breadcrumb %}Reports / Narrative #{{ narrative.id }}{% endblock %}
+
+{% block content %}
+<div class="mb-5 flex items-center justify-between">
+  <div>
+    <h1 class="text-white font-bold tracking-widest text-sm">
+      {{ narrative.narrative_type | replace('_',' ') | upper }}
+    </h1>
+    <div class="text-gray-600 text-xs mt-1">
+      {{ narrative.incident.incident_number if narrative.incident else 'No Incident' }} ·
+      Generated {{ narrative.created_at.strftime('%m/%d/%Y %H:%M') }} ·
+      {{ narrative.ai_model_used or '—' }}
+    </div>
+  </div>
+  <div class="flex items-center gap-3">
+    <span class="text-xs px-3 py-1 rounded border
+      {% if narrative.status == 'approved' %}border-green-800 text-green-400
+      {% elif narrative.status == 'pending_review' %}border-amber-800 text-amber-400
+      {% else %}border-gray-700 text-gray-500{% endif %}">
+      {{ narrative.status | upper | replace('_',' ') }}
+    </span>
+    {% if current_user.can_approve() and narrative.status == 'pending_review' %}
+    <form method="POST" action="{{ url_for('reports.approve_narrative', narrative_id=narrative.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <button type="submit" class="px-3 py-1.5 text-xs bg-green-900 border border-green-700 rounded text-green-100 hover:bg-green-800 transition-colors">
+        Approve
+      </button>
+    </form>
+    {% endif %}
+    <div class="flex gap-2">
+      <a href="{{ url_for('reports.export_narrative', narrative_id=narrative.id, fmt='pdf') }}"
+         class="px-3 py-1.5 text-xs bg-gray-800 border border-gray-700 rounded text-gray-300 hover:border-red-700 transition-colors">PDF</a>
+      <a href="{{ url_for('reports.export_narrative', narrative_id=narrative.id, fmt='docx') }}"
+         class="px-3 py-1.5 text-xs bg-gray-800 border border-gray-700 rounded text-gray-300 hover:border-red-700 transition-colors">DOCX</a>
+      <a href="{{ url_for('reports.export_narrative', narrative_id=narrative.id, fmt='txt') }}"
+         class="px-3 py-1.5 text-xs bg-gray-800 border border-gray-700 rounded text-gray-300 hover:border-red-700 transition-colors">TXT</a>
+      <a href="{{ url_for('reports.compose', incident_id=narrative.incident_id) }}"
+         class="px-3 py-1.5 text-xs bg-gray-800 border border-gray-700 rounded text-gray-300 hover:border-red-700 transition-colors">New Version</a>
+    </div>
+  </div>
+</div>
+
+<!-- Narrative content -->
+<div class="bg-gray-900 border border-gray-800 rounded-lg">
+  <div class="flex items-center justify-between px-5 py-3 border-b border-gray-800">
+    <span class="text-xs text-gray-500 tracking-widest">NARRATIVE CONTENT</span>
+    <button onclick="window.print()" class="text-xs text-gray-600 hover:text-gray-300">Print</button>
+  </div>
+  <div class="px-6 py-5">
+    <pre class="text-gray-200 text-sm leading-relaxed whitespace-pre-wrap font-mono">{{ narrative.final_content }}</pre>
+  </div>
+</div>
+
+<!-- Meta -->
+<div class="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-4">
+  {% for label, value in [
+    ('AI Model', narrative.ai_model_used or '—'),
+    ('Generation Time', (narrative.generation_time|string + 's') if narrative.generation_time else '—'),
+    ('Word Count', narrative.word_count|string if narrative.word_count else '—'),
+    ('Prompt Hash', narrative.prompt_hash or '—'),
+  ] %}
+  <div class="bg-gray-900 border border-gray-800 rounded px-4 py-3">
+    <div class="text-gray-600 text-xs">{{ label }}</div>
+    <div class="text-gray-300 text-xs font-mono mt-1 truncate">{{ value }}</div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

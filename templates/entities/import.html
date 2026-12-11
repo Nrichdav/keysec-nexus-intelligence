@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Import Entities — KEYSEC Nexus{% endblock %}
+{% block breadcrumb %}Entities / Bulk Import{% endblock %}
+
+{% block content %}
+<div class="mb-5 flex items-center justify-between">
+  <div>
+    <h1 class="text-white font-bold tracking-widest text-sm">BULK ENTITY IMPORT</h1>
+    <p class="text-gray-600 text-xs mt-1">Import entities from CSV. Supports Guardian RFID, Spillman, and generic roster exports.</p>
+  </div>
+  <a href="{{ url_for('entities.index') }}" class="text-xs text-gray-600 hover:text-gray-300">← Back</a>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+  <!-- Upload form -->
+  <div class="space-y-4">
+    <div class="bg-gray-900 border border-gray-800 rounded-lg p-5">
+      <h2 class="text-xs font-bold text-gray-400 tracking-widest mb-4">UPLOAD CSV FILE</h2>
+
+      <form method="POST" enctype="multipart/form-data" action="{{ url_for('entities.import_csv') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+        <div id="drop-zone" class="border-2 border-dashed border-gray-700 rounded-lg p-8 text-center cursor-pointer hover:border-red-700 transition-colors mb-4"
+             onclick="document.getElementById('csv-file').click()">
+          <div class="text-gray-600 text-3xl mb-3">◈</div>
+          <div class="text-gray-400 text-sm">Drop CSV file or click to browse</div>
+          <div id="file-name" class="mt-2 text-red-400 text-xs hidden"></div>
+          <input type="file" id="csv-file" name="csv_file" accept=".csv,.txt" class="hidden"
+                 onchange="this.nextElementSibling.classList.remove('hidden'); document.getElementById('file-name').textContent='✓ '+this.files[0].name; document.getElementById('file-name').classList.remove('hidden')" />
+        </div>
+
+        <!-- Source system -->
+        <div class="mb-4">
+          <label class="block text-xs text-gray-500 tracking-widest mb-1">SOURCE SYSTEM</label>
+          <select name="source_system" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-gray-100 text-sm focus:outline-none focus:border-red-700">
+            <option value="generic">Generic CSV</option>
+            <option value="guardian">Guardian RFID</option>
+            <option value="spillman">Spillman Flex</option>
+            <option value="premier1">Motorola PremierOne</option>
+            <option value="tiburon">Tiburon Legacy</option>
+          </select>
+        </div>
+
+        <!-- Default type -->
+        <div class="mb-4">
+          <label class="block text-xs text-gray-500 tracking-widest mb-1">DEFAULT ENTITY TYPE</label>
+          <select name="entity_type" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-gray-100 text-sm focus:outline-none focus:border-red-700">
+            <option value="inmate">Inmate</option>
+            <option value="staff">Staff</option>
+            <option value="visitor">Visitor</option>
+            <option value="associate">Associate</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-2 mb-4">
+          <input type="checkbox" name="skip_duplicates" value="1" checked id="skip-dup" class="accent-red-600" />
+          <label for="skip-dup" class="text-xs text-gray-400">Skip duplicate DOC numbers</label>
+        </div>
+
+        <button type="submit"
+                class="w-full py-2.5 bg-red-900 border border-red-700 rounded text-white text-xs tracking-widest hover:bg-red-800 transition-colors font-bold">
+          IMPORT ENTITIES
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Format guide -->
+  <div class="space-y-4">
+    <div class="bg-gray-900 border border-gray-800 rounded-lg p-5">
+      <h2 class="text-xs font-bold text-gray-400 tracking-widest mb-4">EXPECTED CSV FORMAT</h2>
+      <div class="text-gray-600 text-xs mb-3">Required columns (case-insensitive headers):</div>
+      <div class="font-mono text-xs bg-gray-950 rounded p-3 text-green-400 overflow-x-auto">
+last_name,first_name,doc_number,housing_unit,dob,gender,status
+SMITH,JOHN,A123456,4B,1985-03-15,M,active
+JONES,MARY,B789012,2A,1990-07-22,F,active
+      </div>
+      <div class="mt-4 space-y-2 text-xs text-gray-600">
+        <div><span class="text-gray-400">Optional columns:</span> middle_name, booking_number, classification, gang_affiliation, facility_id, phone_numbers</div>
+        <div><span class="text-gray-400">Date format:</span> YYYY-MM-DD or MM/DD/YYYY</div>
+        <div><span class="text-gray-400">Max file size:</span> 10MB (approx. 50,000 records)</div>
+      </div>
+    </div>
+
+    {% if result %}
+    <div class="bg-gray-900 border border-{% if result.errors %}amber{% else %}green{% endif %}-800 rounded-lg p-5">
+      <h2 class="text-xs font-bold text-{% if result.errors %}amber{% else %}green{% endif %}-400 tracking-widest mb-4">IMPORT RESULTS</h2>
+      <div class="space-y-2 text-xs">
+        <div class="flex justify-between"><span class="text-gray-500">Processed</span><span class="text-gray-300">{{ result.total }}</span></div>
+        <div class="flex justify-between"><span class="text-gray-500">Imported</span><span class="text-green-400">{{ result.imported }}</span></div>
+        <div class="flex justify-between"><span class="text-gray-500">Skipped (duplicates)</span><span class="text-gray-500">{{ result.skipped }}</span></div>
+        <div class="flex justify-between"><span class="text-gray-500">Errors</span><span class="text-red-400">{{ result.errors|length }}</span></div>
+      </div>
+      {% if result.errors %}
+      <div class="mt-4 border-t border-gray-800 pt-3 space-y-1">
+        {% for err in result.errors[:10] %}
+        <div class="text-xs text-red-400">Row {{ err.row }}: {{ err.message }}</div>
+        {% endfor %}
+        {% if result.errors|length > 10 %}
+        <div class="text-xs text-gray-600">... and {{ result.errors|length - 10 }} more errors</div>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}

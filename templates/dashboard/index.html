@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — KEYSEC Nexus{% endblock %}
+{% block breadcrumb %}Dashboard{% endblock %}
+
+{% block content %}
+<!-- ── Stat Cards ────────────────────────────────────────── -->
+<div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+  {% set cards = [
+    ('Total Entities',       stats.total_entities,     'gray',   url_for('entities.index')),
+    ('HIGH / CRITICAL',      stats.high_risk_entities, 'red',    url_for('entities.index', risk='high')),
+    ('Open Incidents',       stats.open_incidents,     'orange', url_for('incidents.index', status='open')),
+    ('Flagged Comms',        stats.flagged_comms,      'amber',  url_for('comms.index', flagged='1')),
+    ('Pending Review',       stats.unreviewed_comms,   'blue',   url_for('comms.index')),
+  ] %}
+
+  {% for label, value, color, link in cards %}
+    <a href="{{ link }}" class="bg-gray-900 border border-gray-800 rounded-lg px-4 py-4 hover:border-gray-600 transition-colors block">
+      <div class="text-2xl font-bold
+                  {% if color == 'red' %}text-red-400
+                  {% elif color == 'orange' %}text-orange-400
+                  {% elif color == 'amber' %}text-amber-400
+                  {% elif color == 'blue' %}text-blue-400
+                  {% else %}text-white{% endif %}">
+        {{ value }}
+      </div>
+      <div class="text-xs text-gray-500 mt-1 tracking-wide">{{ label }}</div>
+    </a>
+  {% endfor %}
+</div>
+
+<!-- ── Main Grid ─────────────────────────────────────────── -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+  <!-- Recent Incidents -->
+  <div class="lg:col-span-2 bg-gray-900 border border-gray-800 rounded-lg">
+    <div class="flex items-center justify-between px-5 py-3 border-b border-gray-800">
+      <h2 class="text-xs font-bold text-gray-300 tracking-widest">RECENT INCIDENTS</h2>
+      <a href="{{ url_for('incidents.index') }}" class="text-xs text-gray-600 hover:text-red-400">View all →</a>
+    </div>
+    <div class="divide-y divide-gray-800">
+      {% for incident in recent_incidents %}
+        <a href="{{ url_for('incidents.detail', incident_id=incident.id) }}"
+           class="flex items-start gap-4 px-5 py-3 hover:bg-gray-800 transition-colors block">
+          <div class="mt-0.5">
+            <span class="badge-{{ incident.severity }} text-xs px-2 py-0.5 rounded font-mono">
+              {{ incident.severity | upper }}
+            </span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="text-gray-200 text-xs truncate">{{ incident.title }}</div>
+            <div class="text-gray-600 text-xs mt-0.5">
+              {{ incident.incident_number }} · {{ incident.incident_type }} ·
+              {{ incident.occurred_at.strftime('%m/%d/%Y %H:%M') if incident.occurred_at else '—' }}
+            </div>
+          </div>
+          <span class="text-xs px-2 py-0.5 rounded border
+                       {% if incident.status == 'open' %}border-red-800 text-red-400
+                       {% elif incident.status == 'closed' %}border-green-900 text-green-500
+                       {% else %}border-gray-700 text-gray-500{% endif %}">
+            {{ incident.status | upper }}
+          </span>
+        </a>
+      {% else %}
+        <div class="px-5 py-8 text-center text-gray-600 text-xs">No incidents recorded.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Right column -->
+  <div class="space-y-6">
+
+    <!-- High Risk Entities -->
+    <div class="bg-gray-900 border border-gray-800 rounded-lg">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-gray-800">
+        <h2 class="text-xs font-bold text-gray-300 tracking-widest">HIGH RISK ENTITIES</h2>
+        <a href="{{ url_for('entities.index', risk='high') }}" class="text-xs text-gray-600 hover:text-red-400">All →</a>
+      </div>
+      <div class="divide-y divide-gray-800">
+        {% for entity in high_risk %}
+          <a href="{{ url_for('entities.detail', entity_id=entity.id) }}"
+             class="flex items-center justify-between px-4 py-2.5 hover:bg-gray-800 transition-colors block">
+            <div>
+              <div class="text-gray-200 text-xs">{{ entity.display_name }}</div>
+              <div class="text-gray-600 text-xs">DOC# {{ entity.doc_number or '—' }} · {{ entity.housing_unit or '—' }}</div>
+            </div>
+            <span class="badge-{{ entity.risk_level }} text-xs px-2 py-0.5 rounded">
+              {{ "%.1f"|format(entity.risk_score) }}
+            </span>
+          </a>
+        {% else %}
+          <div class="px-4 py-6 text-center text-gray-600 text-xs">No high-risk entities.</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Flagged Communications -->
+    <div class="bg-gray-900 border border-gray-800 rounded-lg">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-gray-800">
+        <h2 class="text-xs font-bold text-gray-300 tracking-widest">FLAGGED COMMS</h2>
+        <a href="{{ url_for('comms.index', flagged='1') }}" class="text-xs text-gray-600 hover:text-red-400">All →</a>
+      </div>
+      <div class="divide-y divide-gray-800">
+        {% for comm in flagged_comms %}
+          <a href="{{ url_for('comms.detail', comm_id=comm.id) }}"
+             class="flex items-center justify-between px-4 py-2.5 hover:bg-gray-800 transition-colors block">
+            <div class="flex-1 min-w-0">
+              <div class="text-gray-200 text-xs truncate">{{ comm.entity_name or '—' }}</div>
+              <div class="text-gray-600 text-xs">{{ comm.comm_type | upper }} · {{ comm.risk_level | upper }}</div>
+            </div>
+            <span class="text-xs text-amber-500">● REVIEW</span>
+          </a>
+        {% else %}
+          <div class="px-4 py-6 text-center text-gray-600 text-xs">No flagged items.</div>
+        {% endfor %}
+      </div>
+    </div>
+
+  </div><!-- /right col -->
+</div><!-- /grid -->
+
+{% if recent_audit %}
+<!-- ── Audit Log Preview (admin/supervisor) ───────────────── -->
+<div class="mt-6 bg-gray-900 border border-gray-800 rounded-lg">
+  <div class="flex items-center justify-between px-5 py-3 border-b border-gray-800">
+    <h2 class="text-xs font-bold text-gray-300 tracking-widest">RECENT AUDIT ACTIVITY</h2>
+    <a href="{{ url_for('admin.audit_log') }}" class="text-xs text-gray-600 hover:text-red-400">Full log →</a>
+  </div>
+  <div class="divide-y divide-gray-800">
+    {% for entry in recent_audit[:8] %}
+      <div class="flex items-center gap-4 px-5 py-2 text-xs">
+        <span class="text-gray-600 w-36 flex-shrink-0">{{ entry.created_at.strftime('%m/%d %H:%M:%S') }}</span>
+        <span class="text-red-400 w-36 flex-shrink-0 truncate">{{ entry.username or '—' }}</span>
+        <span class="text-amber-600 w-40 flex-shrink-0">{{ entry.action }}</span>
+        <span class="text-gray-400 truncate">{{ entry.description or '—' }}</span>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Auto-refresh dashboard counts every 60 seconds
+  setInterval(async () => {
+    try {
+      const r = await fetch('/api/v1/dashboard/counts');
+      const d = await r.json();
+      console.debug('Dashboard refresh:', d);
+    } catch(e) {}
+  }, 60000);
+</script>
+{% endblock %}

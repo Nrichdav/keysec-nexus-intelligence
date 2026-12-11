@@ -1,0 +1,14 @@
+.env
+*.db
+*.sqlite*
+instance/
+uploads/
+exports/
+logs/
+*.log
+venv/
+.venv/
+__pycache__/
+*.pyc
+run.out
+run.pid

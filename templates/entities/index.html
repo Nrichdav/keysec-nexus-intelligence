@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Admin — KEYSEC Nexus{% endblock %}
+{% block breadcrumb %}Admin / Overview{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+  <h1 class="text-white font-bold tracking-widest text-sm">SYSTEM ADMINISTRATION</h1>
+  <div class="flex gap-3">
+    <a href="{{ url_for('admin.users') }}" class="px-3 py-1.5 text-xs bg-gray-800 border border-gray-700 rounded text-gray-300 hover:border-red-700 hover:text-white transition-colors">Manage Users</a>
+    <a href="{{ url_for('admin.system_config') }}" class="px-3 py-1.5 text-xs bg-gray-800 border border-gray-700 rounded text-gray-300 hover:border-red-700 hover:text-white transition-colors">System Config</a>
+    <a href="{{ url_for('admin.audit_log') }}" class="px-3 py-1.5 text-xs bg-gray-800 border border-gray-700 rounded text-gray-300 hover:border-red-700 hover:text-white transition-colors">Full Audit Log</a>
+  </div>
+</div>
+
+<!-- Stat cards -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+  {% for label, value, color in [
+    ('Total Users',   user_count,   'gray'),
+    ('Active Users',  active_users, 'green'),
+    ('Locked Accounts', locked_users, 'red'),
+    ('Audit Events',  audit_count,  'blue'),
+  ] %}
+  <div class="bg-gray-900 border border-gray-800 rounded-lg px-4 py-4">
+    <div class="text-2xl font-bold {% if color=='red' %}text-red-400{% elif color=='green' %}text-green-400{% elif color=='blue' %}text-blue-400{% else %}text-white{% endif %}">{{ value }}</div>
+    <div class="text-xs text-gray-500 mt-1 tracking-wide">{{ label }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Recent audit -->
+<div class="bg-gray-900 border border-gray-800 rounded-lg">
+  <div class="flex items-center justify-between px-5 py-3 border-b border-gray-800">
+    <h2 class="text-xs font-bold text-gray-300 tracking-widest">RECENT AUDIT ACTIVITY</h2>
+    <a href="{{ url_for('admin.audit_log') }}" class="text-xs text-gray-600 hover:text-red-400">Full log →</a>
+  </div>
+  <div class="divide-y divide-gray-800">
+    {% for entry in recent_audit %}
+    <div class="flex items-center gap-4 px-5 py-2 text-xs">
+      <span class="text-gray-600 w-36 flex-shrink-0">{{ entry.created_at.strftime('%m/%d %H:%M:%S') }}</span>
+      <span class="text-red-400 w-28 flex-shrink-0 truncate">{{ entry.username or '—' }}</span>
+      <span class="text-amber-500 w-40 flex-shrink-0">{{ entry.action }}</span>
+      <span class="{% if entry.status == 'failure' %}text-red-400{% else %}text-gray-400{% endif %} truncate">{{ entry.description or '—' }}</span>
+    </div>
+    {% else %}
+    <div class="px-5 py-8 text-center text-gray-600 text-xs">No audit events recorded.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

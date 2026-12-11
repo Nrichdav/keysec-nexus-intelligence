@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}{{ incident.incident_number }} — KEYSEC Nexus{% endblock %}
+{% block breadcrumb %}
+  <a href="{{ url_for('incidents.index') }}" class="hover:text-gray-300">Incidents</a>
+  <span class="mx-2 text-gray-700">/</span> {{ incident.incident_number }}
+{% endblock %}
+
+{% block content %}
+<div class="flex items-start justify-between mb-5">
+  <div>
+    <div class="flex items-center gap-3 mb-1">
+      <span class="badge-{{ incident.severity }} text-xs px-2 py-0.5 rounded">{{ incident.severity | upper }}</span>
+      {% if incident.is_prea %}<span class="text-xs px-2 py-0.5 rounded border border-purple-700 text-purple-400">PREA</span>{% endif %}
+      {% if incident.is_use_of_force %}<span class="text-xs px-2 py-0.5 rounded border border-orange-800 text-orange-400">USE OF FORCE</span>{% endif %}
+      {% if incident.is_gang_related %}<span class="text-xs px-2 py-0.5 rounded border border-red-900 text-red-400">GANG</span>{% endif %}
+    </div>
+    <h1 class="text-xl font-bold text-white">{{ incident.title }}</h1>
+    <p class="text-gray-500 text-xs mt-1 font-mono">{{ incident.incident_number }} · {{ incident.incident_type | replace('_',' ') | title }}</p>
+  </div>
+  <span class="text-sm px-3 py-1.5 rounded border
+               {% if incident.status == 'open' %}border-red-800 text-red-400
+               {% elif incident.status == 'closed' %}border-green-800 text-green-400
+               {% else %}border-amber-800 text-amber-400{% endif %}">
+    {{ incident.status | replace('_', ' ') | upper }}
+  </span>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+  <!-- Left: details -->
+  <div class="lg:col-span-2 space-y-5">
+
+    <!-- Basic info -->
+    <div class="bg-gray-900 border border-gray-800 rounded-lg p-5">
+      <h3 class="text-xs font-bold text-gray-500 tracking-widest mb-4">INCIDENT DETAILS</h3>
+      <div class="grid grid-cols-2 gap-x-8 gap-y-3 text-xs mb-4">
+        <div><div class="text-gray-600 mb-0.5">Date / Time</div>
+             <div class="text-gray-200 font-mono">{{ incident.occurred_at.strftime('%m/%d/%Y %H:%M') if incident.occurred_at else '—' }}</div></div>
+        <div><div class="text-gray-600 mb-0.5">Reported</div>
+             <div class="text-gray-200 font-mono">{{ incident.reported_at.strftime('%m/%d/%Y %H:%M') if incident.reported_at else '—' }}</div></div>
+        <div><div class="text-gray-600 mb-0.5">Facility</div>
+             <div class="text-gray-200">{{ incident.facility_id or '—' }}</div></div>
+        <div><div class="text-gray-600 mb-0.5">Housing Unit</div>
+             <div class="text-gray-200">{{ incident.housing_unit or '—' }}</div></div>
+        <div class="col-span-2"><div class="text-gray-600 mb-0.5">Specific Location</div>
+             <div class="text-gray-200">{{ incident.location_detail or '—' }}</div></div>
+      </div>
+
+      {% if incident.description %}
+        <div class="border-t border-gray-800 pt-4">
+          <div class="text-gray-600 text-xs mb-2">DESCRIPTION</div>
+          <p class="text-gray-300 text-xs leading-relaxed whitespace-pre-wrap">{{ incident.description }}</p>
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Subjects -->
+    {% if subjects %}
+      <div class="bg-gray-900 border border-gray-800 rounded-lg p-5">
+        <h3 class="text-xs font-bold text-gray-500 tracking-widest mb-3">INVOLVED SUBJECTS</h3>
+        <div class="space-y-2">
+          {% for entity in subjects %}
+            <a href="{{ url_for('entities.detail', entity_id=entity.id) }}"
+               class="flex items-center justify-between p-3 border border-gray-800 rounded hover:border-gray-600 transition-colors block">
+              <div>
+                <div class="text-gray-200 text-xs">{{ entity.display_name }}</div>
+                <div class="text-gray-600 text-xs">DOC# {{ entity.doc_number or '—' }} · {{ entity.housing_unit or '—' }}</div>
+              </div>
+              <span class="badge-{{ entity.risk_level }} text-xs px-2 py-0.5 rounded">{{ entity.risk_level | upper }}</span>
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+
+    <!-- Narratives -->
+    <div class="bg-gray-900 border border-gray-800 rounded-lg">
+      <div class="flex items-center justify-between px-5 py-3 border-b border-gray-800">
+        <h3 class="text-xs font-bold text-gray-500 tracking-widest">NARRATIVES</h3>
+        <span class="text-xs text-gray-600">{{ narratives | length }} generated</span>
+      </div>
+
+      {% if current_user.can_edit() %}
+        <!-- Generate new narrative -->
+        <div class="p-4 border-b border-gray-800 bg-gray-950">
+          <form method="POST" action="{{ url_for('incidents.generate_narrative', incident_id=incident.id) }}"
+                class="flex flex-wrap gap-3 items-end">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <div>
+              <label class="block text-xs text-gray-600 mb-1">NARRATIVE TYPE</label>
+              <select name="template_name"
+                      class="bg-gray-800 border border-gray-700 rounded px-3 py-1.5 text-xs text-gray-200 focus:outline-none">
+                {% for key, tpl in templates %}
+                  <option value="{{ key }}">{{ tpl.display_name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="flex-1 min-w-48">
+              <label class="block text-xs text-gray-600 mb-1">ADDITIONAL CONTEXT (optional)</label>
+              <input type="text" name="additional_context" placeholder="Any additional context for the AI..."
+                     class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-red-700" />
+            </div>
+            <button type="submit"
+                    class="px-4 py-1.5 bg-red-800 hover:bg-red-700 text-white text-xs font-bold rounded tracking-wide transition-colors whitespace-nowrap">
+              ⬡ GENERATE NARRATIVE
+            </button>
+          </form>
+        </div>
+      {% endif %}
+
+      <div class="divide-y divide-gray-800">
+        {% for narrative in narratives %}
+          <a href="{{ url_for('incidents.view_narrative', narrative_id=narrative.id) }}"
+             class="flex items-center justify-between px-5 py-3 hover:bg-gray-800 transition-colors block">
+            <div>
+              <div class="text-gray-200 text-xs">{{ narrative.title or narrative.narrative_type }}</div>
+              <div class="text-gray-600 text-xs mt-0.5">
+                {{ narrative.ai_model_used or '—' }} ·
+                {{ narrative.word_count if narrative.word_count else '—' }} words ·
+                {{ narrative.created_at.strftime('%m/%d/%Y %H:%M') }}
+              </div>
+            </div>
+            <span class="text-xs px-2 py-0.5 rounded border
+                         {% if narrative.status == 'approved' %}border-green-800 text-green-400
+                         {% elif narrative.status == 'draft' %}border-gray-700 text-gray-500
+                         {% else %}border-amber-800 text-amber-400{% endif %}">
+              {{ narrative.status | upper }}
+            </span>
+          </a>
+        {% else %}
+          <div class="px-5 py-6 text-center text-gray-600 text-xs">
+            No narratives generated yet. Use the form above to generate one.
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+  </div><!-- /left -->
+
+  <!-- Right sidebar -->
+  <div class="space-y-5">
+    <div class="bg-gray-900 border border-gray-800 rounded-lg p-4 text-xs space-y-3">
+      <h3 class="font-bold text-gray-500 tracking-widest">QUICK INFO</h3>
+      <div class="space-y-2 text-gray-400">
+        <div class="flex justify-between"><span>Type</span><span class="text-gray-200">{{ incident.incident_type | replace('_',' ') | title }}</span></div>
+        <div class="flex justify-between"><span>Severity</span><span class="badge-{{ incident.severity }} px-2 py-0.5 rounded">{{ incident.severity | upper }}</span></div>
+        <div class="flex justify-between"><span>Status</span><span class="text-gray-200">{{ incident.status | replace('_',' ') | title }}</span></div>
+        <div class="flex justify-between"><span>PREA</span><span class="{% if incident.is_prea %}text-purple-400{% else %}text-gray-600{% endif %}">{{ 'YES' if incident.is_prea else 'NO' }}</span></div>
+        <div class="flex justify-between"><span>Use of Force</span><span class="{% if incident.is_use_of_force %}text-orange-400{% else %}text-gray-600{% endif %}">{{ 'YES' if incident.is_use_of_force else 'NO' }}</span></div>
+        <div class="flex justify-between"><span>Gang Related</span><span class="{% if incident.is_gang_related %}text-red-400{% else %}text-gray-600{% endif %}">{{ 'YES' if incident.is_gang_related else 'NO' }}</span></div>
+        <div class="flex justify-between"><span>Narratives</span><span class="text-white">{{ narratives | length }}</span></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

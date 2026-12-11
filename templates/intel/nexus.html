@@ -1,0 +1,348 @@
+{% extends "base.html" %}
+{% block title %}Nexus Map — KEYSEC Nexus{% endblock %}
+{% block breadcrumb %}Intelligence / Nexus Map{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-4">
+  <h1 class="text-sm font-bold text-white tracking-widest">NEXUS LINK ANALYSIS</h1>
+  <div class="flex gap-2">
+    <select id="depth-select"
+            class="bg-gray-900 border border-gray-700 rounded px-3 py-1.5 text-xs text-gray-200 focus:outline-none">
+      <option value="1">Depth 1</option>
+      <option value="2" selected>Depth 2</option>
+      <option value="3">Depth 3</option>
+      <option value="4">Depth 4</option>
+    </select>
+    <button id="btn-full-graph"
+            class="px-3 py-1.5 bg-gray-800 border border-gray-700 text-xs text-gray-300 hover:text-white rounded transition-colors">
+      Full Graph
+    </button>
+    <button id="btn-clusters"
+            class="px-3 py-1.5 bg-gray-800 border border-gray-700 text-xs text-gray-300 hover:text-white rounded transition-colors">
+      Clusters
+    </button>
+    <button id="btn-centrality"
+            class="px-3 py-1.5 bg-gray-800 border border-gray-700 text-xs text-gray-300 hover:text-white rounded transition-colors">
+      Centrality
+    </button>
+  </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-4 gap-4 h-[calc(100vh-180px)]">
+
+  <!-- Controls sidebar -->
+  <div class="space-y-4 overflow-y-auto">
+
+    <!-- Entity search -->
+    <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+      <h3 class="text-xs font-bold text-gray-500 tracking-widest mb-3">FOCUS ENTITY</h3>
+      <input type="text" id="entity-search" placeholder="Search name or DOC#..."
+             class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-xs text-gray-200
+                    focus:outline-none focus:border-red-700" />
+      <div id="entity-results" class="mt-2 space-y-1 max-h-48 overflow-y-auto"></div>
+    </div>
+
+    <!-- Path finder -->
+    <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+      <h3 class="text-xs font-bold text-gray-500 tracking-widest mb-3">PATH FINDER</h3>
+      <input type="text" id="path-source" placeholder="Source entity..."
+             class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-xs text-gray-200
+                    focus:outline-none focus:border-red-700 mb-2" />
+      <input type="text" id="path-target" placeholder="Target entity..."
+             class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-xs text-gray-200
+                    focus:outline-none focus:border-red-700 mb-2" />
+      <button id="btn-find-paths"
+              class="w-full py-2 bg-red-900 hover:bg-red-800 border border-red-800 text-xs text-red-200 rounded transition-colors">
+        Find Connections
+      </button>
+      <div id="path-results" class="mt-3 text-xs text-gray-400 space-y-2"></div>
+    </div>
+
+    <!-- Graph stats -->
+    <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+      <h3 class="text-xs font-bold text-gray-500 tracking-widest mb-3">GRAPH STATS</h3>
+      <div id="graph-stats" class="space-y-2 text-xs text-gray-400">
+        <div class="flex justify-between"><span>Nodes</span><span id="stat-nodes" class="text-white">—</span></div>
+        <div class="flex justify-between"><span>Edges</span><span id="stat-edges" class="text-white">—</span></div>
+        <div class="flex justify-between"><span>Density</span><span id="stat-density" class="text-white">—</span></div>
+        <div class="flex justify-between"><span>Clusters</span><span id="stat-clusters" class="text-white">—</span></div>
+      </div>
+    </div>
+
+    <!-- Selected node info -->
+    <div id="node-info" class="bg-gray-900 border border-gray-800 rounded-lg p-4 hidden">
+      <h3 class="text-xs font-bold text-gray-500 tracking-widest mb-3">SELECTED</h3>
+      <div id="node-info-content" class="space-y-1 text-xs"></div>
+      <div class="mt-3 space-y-1">
+        <a id="node-view-link" href="#"
+           class="block text-center py-1.5 border border-gray-700 text-gray-400 hover:text-white rounded text-xs transition-colors">
+          View Entity →
+        </a>
+        <button id="node-expand-btn"
+                class="w-full py-1.5 border border-red-900 text-red-400 hover:text-red-300 rounded text-xs transition-colors">
+          Expand Network
+        </button>
+      </div>
+    </div>
+
+  </div><!-- /sidebar -->
+
+  <!-- Graph canvas -->
+  <div class="lg:col-span-3 relative">
+    <div id="nexus-graph" class="w-full h-full rounded-lg" style="min-height:500px;"></div>
+    <div id="graph-loading"
+         class="absolute inset-0 flex items-center justify-center bg-gray-950 bg-opacity-80 rounded-lg">
+      <div class="text-center">
+        <div class="text-red-500 text-2xl mb-3 animate-pulse">⬡</div>
+        <div class="text-gray-400 text-xs tracking-widest">LOADING NEXUS DATA...</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ─── State ────────────────────────────────────────────────
+let network = null;
+let nodesDs = new vis.DataSet();
+let edgesDs = new vis.DataSet();
+let selectedEntityId = null;
+const urlParams = new URLSearchParams(window.location.search);
+const initEntityId = urlParams.get('entity_id');
+
+// ─── Init graph ───────────────────────────────────────────
+function initNetwork(container) {
+  const options = {
+    nodes: {
+      shape: 'dot',
+      font: { color: '#d1d5db', size: 11, face: 'monospace' },
+      borderWidth: 1.5,
+    },
+    edges: {
+      color: { color: '#374151', highlight: '#dc2626' },
+      font: { color: '#6b7280', size: 9, face: 'monospace' },
+      smooth: { type: 'continuous' },
+      arrows: { to: { enabled: true, scaleFactor: 0.6 } },
+    },
+    physics: {
+      stabilization: { iterations: 150 },
+      barnesHut: { gravitationalConstant: -4000, springLength: 120 },
+    },
+    interaction: { hover: true, tooltipDelay: 200 },
+  };
+  network = new vis.Network(container, { nodes: nodesDs, edges: edgesDs }, options);
+
+  network.on('click', params => {
+    if (params.nodes.length > 0) showNodeInfo(params.nodes[0]);
+    else hideNodeInfo();
+  });
+
+  network.on('stabilizationIterationsDone', () => {
+    network.setOptions({ physics: { enabled: false } });
+  });
+}
+
+// ─── Load graph data ──────────────────────────────────────
+async function loadGraph(entityId = null, depth = 2) {
+  showLoading(true);
+  try {
+    let url = `/intel/nexus/graph?depth=${depth}`;
+    if (entityId) url += `&entity_id=${entityId}`;
+    const r = await fetch(url);
+    const data = await r.json();
+    renderGraph(data);
+    updateStats(data.stats || {});
+  } catch(e) {
+    console.error('Graph load failed:', e);
+  } finally {
+    showLoading(false);
+  }
+}
+
+function renderGraph(data) {
+  nodesDs.clear();
+  edgesDs.clear();
+
+  const nodes = data.nodes.map(n => ({
+    id: n.id,
+    label: n.label.length > 18 ? n.label.substr(0,16)+'…' : n.label,
+    title: n.title,
+    color: { background: n.color, border: n.color + 'aa', highlight: { background: '#dc2626' } },
+    size: n.size || 20,
+    entity_type: n.entity_type,
+    risk_level: n.risk_level,
+    doc_number: n.doc_number,
+    housing_unit: n.housing_unit,
+  }));
+
+  const edges = data.edges.map(e => ({
+    id: e.id,
+    from: e.from,
+    to: e.to,
+    label: e.link_type,
+    dashes: e.dashes,
+    width: Math.max(1, e.weight / 3),
+    color: { color: e.is_confirmed ? '#4b5563' : '#1f2937' },
+  }));
+
+  nodesDs.add(nodes);
+  edgesDs.add(edges);
+}
+
+function updateStats(stats) {
+  document.getElementById('stat-nodes').textContent = stats.total_nodes ?? '—';
+  document.getElementById('stat-edges').textContent = stats.total_edges ?? '—';
+  document.getElementById('stat-density').textContent = stats.density ?? '—';
+  document.getElementById('stat-clusters').textContent = stats.clusters ?? '—';
+}
+
+// ─── Node info panel ──────────────────────────────────────
+function showNodeInfo(nodeId) {
+  selectedEntityId = nodeId;
+  const node = nodesDs.get(nodeId);
+  if (!node) return;
+  const panel = document.getElementById('node-info');
+  const content = document.getElementById('node-info-content');
+  const viewLink = document.getElementById('node-view-link');
+
+  content.innerHTML = `
+    <div class="text-gray-200 font-bold mb-2">${node.label}</div>
+    <div class="text-gray-500">Type: ${node.entity_type || '—'}</div>
+    <div class="text-gray-500">DOC#: ${node.doc_number || '—'}</div>
+    <div class="text-gray-500">Unit: ${node.housing_unit || '—'}</div>
+    <div class="mt-2">
+      <span class="badge-${node.risk_level} text-xs px-2 py-0.5 rounded">${(node.risk_level||'').toUpperCase()}</span>
+    </div>
+  `;
+  viewLink.href = `/entities/${nodeId}`;
+  panel.classList.remove('hidden');
+}
+
+function hideNodeInfo() {
+  selectedEntityId = null;
+  document.getElementById('node-info').classList.add('hidden');
+}
+
+// ─── Entity search ────────────────────────────────────────
+let searchTimeout;
+document.getElementById('entity-search').addEventListener('input', function() {
+  clearTimeout(searchTimeout);
+  const q = this.value.trim();
+  if (q.length < 2) { document.getElementById('entity-results').innerHTML = ''; return; }
+  searchTimeout = setTimeout(async () => {
+    const r = await fetch(`/api/v1/entities/search?q=${encodeURIComponent(q)}`);
+    const items = await r.json();
+    const container = document.getElementById('entity-results');
+    container.innerHTML = items.map(e => `
+      <button class="block w-full text-left px-2 py-1.5 text-xs text-gray-300 hover:bg-gray-800 rounded transition-colors"
+              onclick="focusEntity(${e.id})">
+        <span class="text-gray-200">${e.display_name}</span>
+        <span class="text-gray-600 ml-2">DOC# ${e.doc_number || '—'}</span>
+      </button>
+    `).join('');
+  }, 300);
+});
+
+function focusEntity(entityId) {
+  const depth = parseInt(document.getElementById('depth-select').value);
+  document.getElementById('entity-results').innerHTML = '';
+  document.getElementById('entity-search').value = '';
+  loadGraph(entityId, depth);
+  window.history.replaceState({}, '', `?entity_id=${entityId}`);
+}
+
+// ─── Path finder ──────────────────────────────────────────
+document.getElementById('btn-find-paths').addEventListener('click', async () => {
+  const srcInput = document.getElementById('path-source').value.trim();
+  const tgtInput = document.getElementById('path-target').value.trim();
+  const resultsEl = document.getElementById('path-results');
+
+  if (!srcInput || !tgtInput) {
+    resultsEl.innerHTML = '<div class="text-red-400">Enter both source and target.</div>';
+    return;
+  }
+
+  // Search for matching entities
+  const [srcRes, tgtRes] = await Promise.all([
+    fetch(`/api/v1/entities/search?q=${encodeURIComponent(srcInput)}`).then(r => r.json()),
+    fetch(`/api/v1/entities/search?q=${encodeURIComponent(tgtInput)}`).then(r => r.json()),
+  ]);
+
+  if (!srcRes.length || !tgtRes.length) {
+    resultsEl.innerHTML = '<div class="text-amber-400">Entity not found. Try DOC# or full name.</div>';
+    return;
+  }
+
+  const src = srcRes[0], tgt = tgtRes[0];
+  const r = await fetch(`/intel/nexus/paths?source=${src.id}&target=${tgt.id}`);
+  const data = await r.json();
+
+  if (data.degrees_of_separation === -1) {
+    resultsEl.innerHTML = `<div class="text-gray-500">No connection found between ${src.display_name} and ${tgt.display_name}.</div>`;
+    return;
+  }
+
+  resultsEl.innerHTML = `
+    <div class="text-green-400 mb-2">${data.degrees_of_separation} degree(s) of separation</div>
+    ${data.paths.map((p, i) => `
+      <div class="border border-gray-800 rounded p-2 mb-1">
+        <div class="text-gray-500 mb-1">Path ${i+1} · weight: ${p.total_weight}</div>
+        <div class="text-gray-300">${p.node_labels.join(' → ')}</div>
+      </div>
+    `).join('')}
+  `;
+});
+
+// ─── Toolbar buttons ──────────────────────────────────────
+document.getElementById('btn-full-graph').addEventListener('click', () => {
+  loadGraph(null, 2);
+  window.history.replaceState({}, '', '/intel/nexus');
+});
+
+document.getElementById('btn-clusters').addEventListener('click', async () => {
+  const r = await fetch('/intel/nexus/clusters');
+  const d = await r.json();
+  alert(`Found ${d.total} network clusters. Largest: ${d.clusters[0]?.size || 0} members.`);
+});
+
+document.getElementById('btn-centrality').addEventListener('click', async () => {
+  const r = await fetch('/intel/nexus/centrality');
+  const d = await r.json();
+  const top = d.centrality.slice(0, 5);
+  const msg = top.map(e => `${e.display_name}: ${e.combined_score}`).join('\n');
+  alert(`Top 5 network influencers:\n${msg}`);
+});
+
+document.getElementById('node-expand-btn').addEventListener('click', () => {
+  if (selectedEntityId) {
+    const depth = parseInt(document.getElementById('depth-select').value);
+    loadGraph(selectedEntityId, depth);
+  }
+});
+
+document.getElementById('depth-select').addEventListener('change', function() {
+  const entityId = urlParams.get('entity_id') || selectedEntityId;
+  loadGraph(entityId, parseInt(this.value));
+});
+
+// ─── Utilities ────────────────────────────────────────────
+function showLoading(show) {
+  document.getElementById('graph-loading').style.display = show ? 'flex' : 'none';
+}
+
+// ─── Boot ─────────────────────────────────────────────────
+(async () => {
+  const container = document.getElementById('nexus-graph');
+  initNetwork(container);
+
+  // Load stats
+  const stats = await fetch('/api/v1/nexus/stats').then(r => r.json()).catch(() => ({}));
+  updateStats(stats);
+
+  // Load initial graph
+  await loadGraph(initEntityId || null, 2);
+})();
+</script>
+{% endblock %}

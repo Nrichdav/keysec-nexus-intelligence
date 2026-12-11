@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}AI Report Writing — KEYSEC Nexus{% endblock %}
+{% block breadcrumb %}Reports / AI Writing Hub{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+  <div>
+    <h1 class="text-white font-bold tracking-widest text-sm">AI-ASSISTED REPORT WRITING</h1>
+    <p class="text-gray-600 text-xs mt-1">Generate professional DOC narratives using local AI. All content stays on-premises.</p>
+  </div>
+  <a href="{{ url_for('reports.compose') }}"
+     class="px-4 py-2 bg-red-900 border border-red-700 rounded text-white text-xs tracking-widest hover:bg-red-800 transition-colors">
+    + New Report
+  </a>
+</div>
+
+<!-- Template cards -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+  {% for t in templates %}
+  <a href="{{ url_for('reports.compose', template=t.key) }}"
+     class="bg-gray-900 border border-gray-800 rounded-lg px-4 py-4 hover:border-red-800 hover:bg-gray-800 transition-colors block group">
+    <div class="text-red-500 text-lg mb-2">◈</div>
+    <div class="text-gray-200 text-xs font-bold tracking-wide group-hover:text-white">{{ t.display_name }}</div>
+    <div class="text-gray-600 text-xs mt-1 leading-relaxed">{{ t.description }}</div>
+  </a>
+  {% endfor %}
+</div>
+
+<!-- Recent narratives -->
+<div class="bg-gray-900 border border-gray-800 rounded-lg">
+  <div class="px-5 py-3 border-b border-gray-800">
+    <h2 class="text-xs font-bold text-gray-300 tracking-widest">RECENT NARRATIVES</h2>
+  </div>
+  <div class="divide-y divide-gray-800">
+    {% for n in recent %}
+    <a href="{{ url_for('reports.view_narrative', narrative_id=n.id) }}"
+       class="flex items-center gap-4 px-5 py-3 hover:bg-gray-800 transition-colors block">
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center gap-3">
+          <span class="text-gray-200 text-xs">{{ n.incident.incident_number if n.incident else 'No Incident' }}</span>
+          <span class="text-xs px-2 py-0.5 rounded border border-gray-700 text-gray-500">{{ n.narrative_type | replace('_',' ') | title }}</span>
+        </div>
+        <div class="text-gray-600 text-xs mt-0.5">
+          {{ n.word_count or 0 }} words · {{ n.ai_model_used or '—' }} ·
+          {{ n.created_at.strftime('%m/%d/%Y %H:%M') }}
+        </div>
+      </div>
+      <span class="text-xs px-2 py-0.5 rounded border flex-shrink-0
+        {% if n.status == 'approved' %}border-green-900 text-green-400
+        {% elif n.status == 'pending_review' %}border-amber-800 text-amber-400
+        {% elif n.status == 'draft' %}border-gray-700 text-gray-500
+        {% else %}border-gray-800 text-gray-600{% endif %}">
+        {{ n.status | upper | replace('_',' ') }}
+      </span>
+    </a>
+    {% else %}
+    <div class="px-5 py-10 text-center text-gray-600 text-xs">
+      No narratives generated yet.<br>
+      <a href="{{ url_for('reports.compose') }}" class="text-red-500 hover:text-red-400 mt-2 inline-block">Generate your first report →</a>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
